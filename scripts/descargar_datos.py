@@ -129,6 +129,13 @@ def main():
         return
     log = []
     ok = fallos = salteados = 0
+    # Fechas de descarga del log anterior: si un archivo ya existia, se conserva su fecha original.
+    ruta_log = os.path.join(RAIZ, "00_LOG_descargas.csv")
+    fechas_previas = {}
+    if os.path.exists(ruta_log):
+        with open(ruta_log, newline="", encoding="utf-8-sig") as fh:
+            for fila in csv.DictReader(fh):
+                fechas_previas[(fila["carpeta"], fila["archivo"])] = fila["fecha_descarga"]
     for carpeta, nombre, url in ARCHIVOS:
         destino_dir = os.path.join(RAIZ, *carpeta.split("/"))
         os.makedirs(destino_dir, exist_ok=True)
@@ -136,7 +143,10 @@ def main():
         fecha = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
         if os.path.exists(destino) and os.path.getsize(destino) > 0 and not forzar:
             salteados += 1
-            log.append([carpeta, nombre, url, "YA EXISTIA", os.path.getsize(destino), "", fecha])
+            with open(destino, "rb") as fh:
+                huella = hashlib.sha256(fh.read()).hexdigest()
+            log.append([carpeta, nombre, url, "YA EXISTIA", os.path.getsize(destino), huella,
+                        fechas_previas.get((carpeta, nombre), fecha)])
             continue
         estado, tam, huella = "", 0, ""
         for intento in range(1, 4):
@@ -160,7 +170,7 @@ def main():
         print("[%s] %s/%s %s" % ("OK" if estado == "OK" else "XX", carpeta, nombre,
                                  "" if estado == "OK" else estado))
         log.append([carpeta, nombre, url, estado, tam, huella, fecha])
-    with open(os.path.join(RAIZ, "00_LOG_descargas.csv"), "w", newline="", encoding="utf-8-sig") as fh:
+    with open(ruta_log, "w", newline="", encoding="utf-8-sig") as fh:
         w = csv.writer(fh)
         w.writerow(["carpeta", "archivo", "url_fuente", "estado", "bytes", "sha256", "fecha_descarga"])
         w.writerows(log)
