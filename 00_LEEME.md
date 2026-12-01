@@ -54,3 +54,13 @@ Cada archivo se abrió y se comprobó contra un valor publicado o por un segundo
 - **Censo, cuadro de viviendas:** son **hogares particulares** por tenencia (sirve para % de inquilinos), datos ponderados; **no trae viviendas vacías**. Si se quiere ese dato, hay que buscar otro cuadro del Censo.
 - **IPC por división:** ya viene en base oct-2022 desde dic-2010; código de división 1 a 13 (leyenda al final del archivo).
 - **Todos los Excel traen títulos y notas arriba y abajo:** hay que saltarlos antes de analizar.
+
+## Problemas encontrados en la limpieza (Fase 1, 1/12/2026)
+
+Las tablas limpias están en `10_datos_limpios/` (`python scripts/limpiar_datos.py`; diccionario en `10_datos_limpios/DICCIONARIO.md`). Nada se corrigió: lo dudoso queda marcado en la columna `nota`.
+- **IPC Interior, ago-2026:** idéntico a jul-2026 hasta el 6º decimal y no cierra con el total País → probable error del INE **[sin verificar]**.
+- **Salario real oficial, jun-1974 y jun-1990:** no coincide con IMS ÷ IPC (−4,6 % y +5,7 %); el resto de los 704 meses sí → **[sin verificar]**. Se guarda también la serie recalculada.
+- **ANCAP:** en 1974-2003 "Gasoil" ocupa 3 columnas (colspan) → leer con cuidado o Queroseno/Supergás quedan corridos. Precio "1 80,00" (Común, 03/10/1990) ilegible → vacío.
+- **IPC base 2010:** "Cuota mutual particular" y "Tickets de medicamentos" con precio 0 (no publicado); gasoil sin precio medio desde may-2014; índices con 2 decimales.
+- **PPI URSEA:** 2 filas con fecha_vigencia mal (repiten ago-2026).
+- **Censo, tenencia:** solo Total País (no hay por departamento).
