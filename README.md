@@ -2,9 +2,10 @@
 
 Página web interactiva que compara la evolución de salarios y precios en Uruguay (nafta, alquiler, canasta) usando únicamente datos oficiales (INE, ANCAP, URSEA, entre otros).
 
-**Estado:** en desarrollo. Fase actual: verificación de fuentes y limpieza de datos. *[Este README se actualiza al cerrar cada fase.]*
+**Estado:** en desarrollo. Fuentes verificadas (1/12/2026); siguiente paso: limpieza de datos. *[Este README se actualiza al cerrar cada fase.]*
 
 ## Cómo reproducir
+0. Instalar dependencias (Python 3.11): `pip install -r requirements.txt`.
 1. Descargar las bases: doble clic en `1_DESCARGAR_TODO.bat` (o `python scripts/descargar_datos.py`).
 2. Limpiar: `python scripts/limpiar_datos.py` → genera `10_datos_limpios/`. *[pendiente]*
 3. Chequear: `python scripts/chequeos.py`. *[pendiente]*

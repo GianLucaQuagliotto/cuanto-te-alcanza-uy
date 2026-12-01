@@ -24,26 +24,33 @@ realmente del tipo que dice (Excel, PDF, CSV) y no una página de error.
 | `06_Censo_2023` | Viviendas por área y tenencia; población y densidad por departamento | Vivienda |
 | `07_ECH_Microdatos`, `08_Credito_Tasas_BCU`, `09_Fase2_Jubilaciones_BPS` | Solo `LEEME_manual.md` (descarga manual) | Ingresos, deuda, fase 2 |
 
-## Estado de la verificación (1/12/2026)
+## Fuentes verificadas (Fase 0, 1/12/2026)
 
-Se abrió cada archivo y se comparó con valores publicados por los organismos:
-- **IPC:** ene-2026 = 115,36 y jun-2026 = 118,13 (coincide con la DGI); dic-2018 en base 2010 = 186,62 (coincide tras reescalar). Sin meses faltantes, jul-1937 a oct-2026.
-- **IMS:** dic-2018 = 302,34; may-2020 = 343,61; may-2021 = 365,76; var. 12 meses sep-2025 = 5,52% (todo coincide con los boletines del INE). Sin huecos, ene-1968 a oct-2026.
-- **Salario real:** es consistente con IMS nominal / IPC (constante en todo el período).
-- **Salario mínimo:** 1/1/2015 = $10.000 (coincide con el decreto). 119 ajustes desde dic-1969, siempre crecientes.
-- **Censo 2023:** la suma de departamentos da 3.499.451 habitantes (coincide con el resultado oficial).
+Cada archivo se abrió y se comprobó contra un valor publicado o por un segundo camino (otro archivo oficial o un recálculo con otra librería). Huella SHA-256 de los 19 archivos en `00_LOG_descargas.csv`.
+
+| Fuente | Archivo | Período | Verificado contra | Entra |
+|---|---|---|---|---|
+| INE – IPC general | `IPC_general_desde1937_base2022.xlsx` | 07/1937 – 10/2026 | ene-2026 = 115,36 y jun-2026 = 118,13 (DGI) | Sí |
+| INE – IPC por producto, base 2010 | `IPC_por_producto_Pais_2011-2022_base2010.xls` | 12/2010 – 10/2022 | dic-2018 general = 186,62; reescalado a oct-2022 = 100 coincide exacto con la serie oficial base 2022 | Sí (alquiler, nafta, gasoil) |
+| INE – IPC por producto, base 2022 | `IPC_por_producto_Pais_desde2022-11_base2022.xlsx` | 10/2022 – 10/2026 | Fila general = IPC general (dif. ≤0,001); división 01 = archivo por división (dif. 0) | Sí |
+| INE – IPC por división | `IPC_por_division_Pais_desde2010_base2022.xlsx` | 12/2010 – 10/2026 | oct-2022 = 100 en las 13 divisiones; div. 01 = archivo por producto | Sí |
+| INE – IPC Montevideo/Interior | `IPC_general_Pais_Montevideo_Interior_desde2010_base2022.xlsx` | 12/2010 – 10/2026 | Total País = IPC general (dif. 0) | Sí |
+| INE – IMS y salario real | `IMS_*.xls` (3 archivos) | 01/1968 – 10/2026 | dic-2018 = 302,34; may-2020 = 343,61; may-2021 = 365,76 (boletines INE) | Sí |
+| INE/MTSS – Salario mínimo | `SALARIO_MINIMO_NACIONAL_historico.xls` | 12/1969 – 07/2026 (119 ajustes) | 1/1/2015 = $10.000 (decreto) | Sí |
+| ANCAP – Precio de venta al público | `ANCAP_historico_precios_venta_al_publico_1974-2026.html` | 12/1974 – 12/2026 | Super 95 vs. precio medio de nafta del IPC: dif. ≤0,2 % (2010-2022) y ≤0,2 % proyectado a oct-2026 (90,58 vs 90,45) | Sí |
+| URSEA – Componentes del PPI | `PPI_componentes_URSEA_2020-11_a_2026-09.csv` | 11/2020 – 09/2026 | Solo referencia (no es precio de surtidor) | No (solo contexto) |
+| INE – Alquileres vigentes (cerrada y abierta) | 4 archivos en `05_Alquileres_INE` | cerrada 11/2019 – 03/2026; abierta 09/2025 – 09/2026 | Sin valor publicado contra el que comparar **[sin verificar]**; solo coherencia interna | Sí, como panel aparte |
+| INE – Censo 2023 | 2 archivos en `06_Censo_2023` | 2023 | Población: suma de departamentos = 3.499.451 | Sí |
+| MEF – SIPC (súper) | no descargado | 2007 – 09/2026 (catálogo de datos abiertos) | — | Fase 5 (a decidir) |
 
 ## Ojo con (va en la metodología del sitio)
 
-- **Combustibles:** el precio que paga la gente es el PVP de ANCAP (`ANCAP_historico…html`, tablas por era con columnas distintas: hay que unirlas a mano o con `pandas.read_html`). El CSV de URSEA es el PPI (precio de referencia de importación, no el de surtidor) y trae solo 2020-11 a 2026-09: el catálogo lo rotula "2002-2020" pero ese histórico no está publicado en ningún archivo descargable (se verificó que el XLSX de la ficha es idéntico y se descartó). GLP y Gas Oil 10S repiten la fecha de vigencia 2026-08-01: ordenar por `fecha_cierre`.
-- **Alquileres:** la serie cerrada (nov-2019 a mar-2026) y la abierta (sep-2025 a sep-2026) **no se pueden pegar tal cual** (difieren ≈89 mil vs ≈145 mil contratos y ≈3% en precio). Para la serie larga se usa el componente alquiler del IPC (archivos por producto); las dos del INE van como panel aparte.
-- **Salario mínimo:** 1/1/2015 = $10.000 (coincide con el decreto). 119 ajustes desde dic-1969, siempre crecientes.
-- **Censo 2023:** la suma de departamentos da 3.499.451 habitantes (coincide con el resultado oficial).
-
-## Ojo con (va en la metodología del sitio)
-
-- **Combustibles:** el precio que paga la gente es el PVP de ANCAP (`ANCAP_historico…html`, tablas por era con columnas distintas: hay que unirlas a mano o con `pandas.read_html`). El CSV de URSEA es el PPI (precio de referencia de importación, no el de surtidor) y trae solo 2020-11 a 2026-09: el catálogo lo rotula "2002-2020" pero ese histórico no está publicado en ningún archivo descargable (se verificó que el XLSX de la ficha es idéntico y se descartó). GLP y Gas Oil 10S repiten la fecha de vigencia 2026-08-01: ordenar por `fecha_cierre`.
-- **Alquileres:** la serie cerrada (nov-2019 a mar-2026) y la abierta (sep-2025 a sep-2026) **no se pueden pegar tal cual**: en los meses que se solapan difieren en cantidad (≈89 mil vs ≈145 mil contratos) y en precio (≈3% más en la abierta). Se trabajan por separado o se encadenan por variación mensual, aclarándolo.
-- **Salario mínimo:** los importes de 1969-1980 son fracciones de peso (0,01...): confirmar la unidad en la nota del INE antes de graficar contra el IPC.
-- **IPC por división:** ya viene en base oct 2022 desde dic 2010. No hace falta empalmar bases. El código de división (1 a 13) tiene su leyenda al final del archivo.
-- **Todos los Excel traen títulos y notas arriba y abajo:** hay que limpiarlos (saltar filas) antes de analizar.
+- **IPC por producto (empalme oct-2022):** el INE construye su IPC general largo encadenando la base 2010 en oct-2022 (se comprobó: reescalar da exactamente la serie oficial). Para alquiler, nafta y gasoil se usa el mismo método: índice base 2010 × (índice base 2022 / 100) desde oct-2022. Pero en 2022 cambió la canasta: la ponderación de la nafta pasó de 1,6 % a 3,5 %, cambiaron los nombres y códigos de los productos ("Nafta" 07221010 → "Nafta, para transporte personal" 07222001; "Alquiler de vivienda principal" 04110010 → "Alquileres" 04110000). Se avisa en la página.
+- **IPC base 2010:** 3 hojas (2011-14, 2015-18, 2019-22), 5 columnas por mes (precio medio, índice, variación, incidencia, vacía). Trae **precio medio** de nafta y alquiler (no de gasoil). Nota (1) en "Marzo 2018": corrige solo alimentos, no afecta estas series.
+- **Combustibles (ANCAP):** los precios están **en la moneda de cada época**: pesos viejos hasta abr-1975, nuevos pesos hasta nov-1992 y pesos uruguayos desde mar-1993 (saltos ≈÷1000 en los datos: 1.200 → 1,30 y 2.530 → 2,61). Hay que pasar todo a pesos uruguayos antes de comparar. Fechas exactas de los cambios de moneda: **[sin verificar contra documento del BCU]**. La tabla histórica tiene 6 eras con productos distintos (Super/Común → 95 Supra/85 Especial → Super 95 SP… → Super 95 30-S), encabezados con columnas vacías, filas repetidas en los cortes (p. ej. 04/04/2014) y `&nbsp;` en las fechas. Los precios incluyen impuestos; el IVA del gasoil y supergás cambió en 2007.
+- **PPI (URSEA):** es el precio de referencia de importación, no el de surtidor, y trae solo 11/2020 a 09/2026 (el catálogo lo rotula "2002-2020", pero ese histórico no está publicado). GLP y Gas Oil 10S repiten la fecha 2026-08-01: ordenar por `fecha_cierre`.
+- **Salario mínimo:** toda la serie está en **pesos uruguayos actuales** (lo dice el encabezado y no hay saltos en 1975 ni 1993). Por eso 1969-1980 da fracciones de peso: no es un error.
+- **Alquileres:** la serie cerrada y la abierta **no se pueden pegar** (en el solapamiento ≈89 mil vs ≈145 mil contratos y ≈3 % más de precio en la abierta). La abierta viene con los meses en orden descendente. Serie larga: componente alquiler del IPC.
+- **Censo, cuadro de viviendas:** son **hogares particulares** por tenencia (sirve para % de inquilinos), datos ponderados; **no trae viviendas vacías**. Si se quiere ese dato, hay que buscar otro cuadro del Censo.
+- **IPC por división:** ya viene en base oct-2022 desde dic-2010; código de división 1 a 13 (leyenda al final del archivo).
+- **Todos los Excel traen títulos y notas arriba y abajo:** hay que saltarlos antes de analizar.
