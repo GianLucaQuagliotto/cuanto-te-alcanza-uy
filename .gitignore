@@ -3,6 +3,10 @@
 0[1-9]_*/*
 !0[1-9]_*/LEEME_manual.md
 
+# Tablas limpias: se regeneran con scripts/limpiar_datos.py. No se suben hasta confirmar
+# las condiciones de uso de cada fuente (son derivadas casi directas de los originales).
+10_datos_limpios/*.csv
+
 # Python / Node / sistema
 __pycache__/
 *.pyc
