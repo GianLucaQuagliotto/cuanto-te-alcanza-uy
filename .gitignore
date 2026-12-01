@@ -1,0 +1,28 @@
+# Datos originales descargados: se bajan con scripts/descargar_datos.py (reproducible).
+# No se suben: evita republicar archivos de terceros y mantiene el repo liviano.
+0[1-9]_*/*
+!0[1-9]_*/LEEME_manual.md
+
+# Python / Node / sistema
+__pycache__/
+*.pyc
+.venv/
+venv/
+node_modules/
+dist/
+.vite/
+.env
+.env.*
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Script de un solo uso
+2_PRIMER_COMMIT_Y_SUBIR_A_GITHUB.bat
+
+# Documentos internos de trabajo (solo locales: NUNCA se suben, ni siquiera en el repo privado)
+CLAUDE.md
+00_CONTEXTO_PROYECTO.md
+00_PLAN_DE_TRABAJO.md
+00_BRIEF_DISENO.md
