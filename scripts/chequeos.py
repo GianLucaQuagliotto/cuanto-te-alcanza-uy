@@ -1,0 +1,263 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Chequeos de las tablas limpias - Proyecto Datos UY
+
+Uso:
+  python scripts/chequeos.py        (antes: python scripts/limpiar_datos.py)
+
+Tres tipos de control. Si alguno falla, el script termina con error (código 1).
+  A) Valores publicados por organismos oficiales (comprobados a mano contra la publicación).
+  B) Relectura independiente de los archivos originales con otras herramientas
+     (openpyxl, xlrd y expresiones regulares; sin pandas.read_excel) y comparación
+     valor por valor con las tablas limpias.
+  C) Coherencia entre fuentes y estructura (claves únicas, meses continuos, sumas).
+"""
+import datetime as dt
+import os
+import re
+import sys
+
+import openpyxl
+import pandas as pd
+import xlrd
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LIMPIOS = os.path.join(RAIZ, "10_datos_limpios")
+FALLAS = []
+
+
+def ruta(*p):
+    return os.path.join(RAIZ, *p)
+
+
+def leer(nombre, fechas=()):
+    return pd.read_csv(os.path.join(LIMPIOS, nombre), dtype={"codigo": str, "codigo_depto": str, "division": str},
+                       parse_dates=list(fechas), low_memory=False)
+
+
+def ok(cond, texto):
+    print(("  OK    " if cond else "  FALLA ") + texto)
+    if not cond:
+        FALLAS.append(texto)
+
+
+def iguales(a, b, tol):
+    """a y b: dict clave->valor. Devuelve (todas las claves coinciden, máxima diferencia)."""
+    if set(a) != set(b):
+        return False, float("inf")
+    return True, max(abs(a[k] - b[k]) for k in a)
+
+
+def meses_continuos(s):
+    f = pd.Series(pd.to_datetime(s)).drop_duplicates()
+    return len(pd.date_range(f.min(), f.max(), freq="MS").difference(f)) == 0
+
+
+def num(v):
+    return float(str(v).replace(" ", "").replace(",", ".")) if isinstance(v, str) else float(v)
+
+
+# ================================================================ cargar tablas limpias
+ipc = leer("ipc_general.csv", ["fecha"])
+reg = leer("ipc_region.csv", ["fecha"])
+div = leer("ipc_division.csv", ["fecha"])
+p10 = leer("ipc_producto_base2010.csv", ["fecha"])
+p22 = leer("ipc_producto_base2022.csv", ["fecha"])
+emp = leer("ipc_producto_empalme.csv", ["fecha"])
+ims = leer("ims_nominal_real.csv", ["fecha"])
+smn = leer("salario_minimo.csv", ["fecha_vigencia"])
+pvp = leer("pvp_combustibles.csv", ["fecha_vigencia"])
+ppi = leer("ppi_ursea.csv", ["fecha_cierre", "fecha_vigencia"])
+alq = leer("alquileres.csv", ["fecha"])
+pob = leer("censo_poblacion.csv")
+ten = leer("censo_hogares_tenencia.csv")
+I = ipc.set_index("fecha").indice
+
+# ================================================================ A) valores publicados
+print("A) Valores oficiales publicados")
+ok(round(I["2026-01-01"], 2) == 115.36, f"IPC ene-2026 = 115,36 (DGI)  -> {I['2026-01-01']:.4f}")
+ok(round(I["2026-06-01"], 2) == 118.13, f"IPC jun-2026 = 118,13 (DGI)  -> {I['2026-06-01']:.4f}")
+M = ims.set_index("fecha").ims_nominal
+for f, v in [("2018-12-01", 302.34), ("2020-05-01", 343.61), ("2021-05-01", 365.76)]:
+    ok(round(M[f], 2) == v, f"IMS {f[:7]} = {v} (boletín INE)  -> {M[f]:.4f}")
+s15 = smn.set_index("fecha_vigencia").importe_pesos_uy["2015-01-01"]
+ok(s15 == 10000, f"Salario mínimo 1/1/2015 = $10.000 (decreto)  -> {s15:,.0f}")
+ok(pob.poblacion.sum() == 3499451, f"Censo 2023: población total = 3.499.451  -> {pob.poblacion.sum():,.0f}")
+
+# ================================================================ B) relectura independiente
+print("B) Relectura independiente de los originales (openpyxl / xlrd / regex)")
+
+# IPC general (openpyxl)
+ws = openpyxl.load_workbook(ruta("01_Precios_IPC", "IPC_general_desde1937_base2022.xlsx"), read_only=True).active
+orig = {pd.Timestamp(r[0]): float(r[1]) for r in ws.iter_rows(values_only=True) if isinstance(r[0], dt.datetime)}
+c, d = iguales(orig, I.to_dict(), 0)
+ok(c and d < 1e-9, f"IPC general: {len(orig)} meses idénticos (dif. máx. {d:.1e})")
+
+# IMS nominal y salario real (xlrd)
+def xls_serie(nombre):
+    sh = xlrd.open_workbook(ruta("02_Salarios_IMS_y_Minimo", nombre)).sheet_by_index(0)
+    out = {}
+    for i in range(sh.nrows):
+        if sh.cell_type(i, 0) == xlrd.XL_CELL_DATE:
+            out[pd.Timestamp(xlrd.xldate_as_datetime(sh.cell_value(i, 0), 0))] = num(sh.cell_value(i, 1))
+    return out
+
+for nombre, col in [("IMS_indice_general_desde1968.xls", "ims_nominal"),
+                    ("IMS_SALARIO_REAL_general_desde1968.xls", "salario_real")]:
+    o = xls_serie(nombre)
+    c, d = iguales(o, ims.set_index("fecha")[col].to_dict(), 0)
+    ok(c and d < 1e-9, f"{col}: {len(o)} meses idénticos (dif. máx. {d:.1e})")
+
+# Salario mínimo (xlrd + regex de la fecha)
+sh = xlrd.open_workbook(ruta("02_Salarios_IMS_y_Minimo", "SALARIO_MINIMO_NACIONAL_historico.xls")).sheet_by_index(0)
+o = [num(sh.cell_value(i, 1)) for i in range(sh.nrows) if re.match(r"^\s*\d+\S*\s+de\s+\w+\s*/\s*\d{4}", str(sh.cell_value(i, 0)))]
+ok(len(o) == len(smn) and all(abs(a / b - 1) < 1e-12 for a, b in zip(o, smn.importe_pesos_uy)),
+   f"Salario mínimo: {len(o)} ajustes idénticos y en el mismo orden")
+
+# IPC por producto base 2010 (xlrd): alquiler, nafta y gasoil, todos los meses
+MESES = {"enero": 1, "febrero": 2, "marzo": 3, "abril": 4, "mayo": 5, "junio": 6, "julio": 7, "agosto": 8,
+         "setiembre": 9, "septiembre": 9, "octubre": 10, "noviembre": 11, "diciembre": 12}
+wb = xlrd.open_workbook(ruta("01_Precios_IPC", "IPC_por_producto_Pais_2011-2022_base2010.xls"))
+o = {}
+for sh in wb.sheets():
+    filas = {str(sh.cell_value(i, 0)).strip(): i for i in range(sh.nrows)}
+    for j in range(sh.ncols):
+        m = re.match(r"\s*([A-Za-z]+)\s+(\d{4})", str(sh.cell_value(7, j)))
+        if m:
+            f = pd.Timestamp(int(m.group(2)), MESES[m.group(1).lower()], 1)
+            for cod in ("04110010", "07221010", "07221020"):
+                o[(cod, f)] = float(sh.cell_value(filas[cod], j + 1))
+x = p10[p10.codigo.isin(["04110010", "07221010", "07221020"])].set_index(["codigo", "fecha"]).indice.to_dict()
+c, d = iguales(o, x, 0)
+ok(c and d < 1e-9, f"IPC producto base 2010 (alquiler, nafta, gasoil): {len(o)} valores idénticos")
+
+# IPC por producto base 2022 (openpyxl)
+ws = openpyxl.load_workbook(ruta("01_Precios_IPC", "IPC_por_producto_Pais_desde2022-11_base2022.xlsx"), read_only=True).active
+rows = list(ws.iter_rows(values_only=True))
+ifech = next(i for i, r in enumerate(rows) if r[5] and str(r[5]).strip() == "Descripción")
+fechas = [pd.Timestamp(v) for v in rows[ifech][7:] if isinstance(v, dt.datetime)]
+o = {}
+for r in rows[ifech + 1:]:
+    cods = [str(v).strip() for v in r[:5] if isinstance(v, str) and v.strip()]
+    if cods and cods[-1] in ("04110000", "07222001", "07221001"):
+        for f, v in zip(fechas, r[7:]):
+            o[(cods[-1], f)] = float(v)
+x = p22[p22.codigo.isin(["04110000", "07222001", "07221001"])].set_index(["codigo", "fecha"]).indice.to_dict()
+c, d = iguales(o, x, 0)
+ok(c and d < 1e-9, f"IPC producto base 2022 (alquiler, nafta, gasoil): {len(o)} valores idénticos")
+
+# ANCAP (regex sobre el HTML crudo): misma cantidad de precios y misma suma
+html = open(ruta("04_Combustibles", "ANCAP_historico_precios_venta_al_publico_1974-2026.html"), encoding="utf-8", errors="replace").read()
+precios = []
+for fila in re.findall(r"<tr[^>]*>(.*?)</tr>", html, flags=re.S | re.I):
+    celdas = [re.sub(r"<[^>]+>|&nbsp;|\s", "", c) for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", fila, flags=re.S | re.I)]
+    if celdas and re.fullmatch(r"\d{1,2}/\d{1,2}/\d{4}", celdas[0]):
+        precios += [float(c.replace(",", ".")) for c in celdas[1:] if c]
+limpio = pvp.texto_original.map(lambda t: float(t.replace(" ", "").replace(",", ".")))
+ok(len(precios) == len(pvp) and abs(sum(precios) - limpio.sum()) < 1e-6,
+   f"ANCAP: {len(precios)} precios en el HTML = {len(pvp)} en la tabla; sumas iguales")
+
+# Alquileres (openpyxl): fila "Total general" de los 4 archivos
+for arch, col in [("cantidad", "contratos_vigentes"), ("precio_promedio", "precio_promedio")]:
+    for serie, suf in [("cerrada", "2019-2026_serie_cerrada"), ("abierta", "desde2025-09")]:
+        ws = openpyxl.load_workbook(ruta("05_Alquileres_INE", f"Alquileres_vigentes_{arch}_por_departamento_{suf}.xlsx"), read_only=True).active
+        rr = list(ws.iter_rows(values_only=True))
+        tot = next(r for r in rr if r[0] and str(r[0]).strip() == "Total general")
+        x = alq[(alq.serie == serie) & (alq.codigo_depto == "00")]
+        # el orden de columnas del original puede ser descendente: se compara como conjunto ordenado por fecha
+        anios, a = [], None
+        for v in rr[0][1:]:
+            a = v if v is not None else a
+            anios.append(int(a))
+        fe = [pd.Timestamp(y, MESES[str(m).strip().lower()], 1) for y, m in zip(anios, rr[1][1:])]
+        o = dict(zip(fe, [float(v) for v in tot[1:]]))
+        c, d = iguales(o, x.set_index("fecha")[col].to_dict(), 0)
+        ok(c and d == 0, f"Alquileres {serie}, {col}: total país idéntico en {len(o)} meses")
+
+# Censo (openpyxl)
+ws = openpyxl.load_workbook(ruta("06_Censo_2023", "Censo2023_poblacion_superficie_densidad_por_departamento.xlsx"), read_only=True).active
+o = {str(r[0]).zfill(2): float(r[2]) for r in ws.iter_rows(values_only=True) if r[0] is not None and re.fullmatch(r"\d{1,2}", str(r[0]).strip())}
+c, d = iguales(o, pob.set_index("codigo_depto").poblacion.to_dict(), 0)
+ok(c and d == 0, f"Censo: población de los {len(o)} departamentos idéntica")
+
+# ================================================================ C) coherencia y estructura
+print("C) Coherencia entre fuentes y estructura")
+r = reg.pivot(index="fecha", columns="region", values="indice")
+ok((r["Total país"] - I.reindex(r.index)).abs().max() < 1e-6, "IPC región: Total país = IPC general")
+w = ((r["Total país"] - r["Interior"]) / (r["Montevideo"] - r["Interior"]))["2022-11-01":]
+raros = w[(w - w.median()).abs() > 0.005].index.strftime("%Y-%m").tolist()
+ok(raros == ["2026-08"], f"IPC región: peso implícito de Montevideo estable ({w.median():.4f}) salvo {raros} (marcado en nota)")
+ok(reg[reg.nota.fillna("") != ""].fecha.dt.strftime("%Y-%m").tolist() == ["2026-08"], "IPC región: ago-2026 Interior marcado [sin verificar]")
+d01 = div[div.division == "01"].set_index("fecha").indice
+g01 = p22[p22.codigo == "01"].set_index("fecha").indice
+ok((d01.reindex(g01.index) - g01).abs().max() < 1e-6, "IPC división 01 = Alimentos del IPC por producto base 2022")
+gen22 = p22[p22.codigo == "general"].set_index("fecha").indice
+ok((gen22 - I.reindex(gen22.index)).abs().max() < 1e-3, "IPC producto base 2022: fila general = IPC general (≤0,001)")
+eg = emp[emp.producto == "general"].set_index("fecha").indice
+ok((eg - I.reindex(eg.index)).abs().max() < 0.005, f"Empalme del índice general = IPC general oficial (dif. máx. {(eg - I.reindex(eg.index)).abs().max():.4f})")
+for prod in ("alquiler", "nafta", "gasoil"):
+    e = emp[emp.producto == prod]
+    ok(len(e) == 191 and meses_continuos(e.fecha) and abs(e.set_index("fecha").indice["2022-10-01"] - 100) < 1e-9,
+       f"Empalme {prod}: 191 meses continuos (dic-2010 a oct-2026), oct-2022 = 100")
+for base, t, nivs in [("2010", p10, ["division", "grupo", "clase", "subclase", "producto"]),
+                      ("2022", p22, ["division", "grupo", "clase", "subclase", "producto"])]:
+    u = t[t.fecha == t.fecha.min()]
+    sumas = [round(u[u.nivel == n].ponderacion.sum(), 6) for n in nivs]
+    ok(all(s == 1 for s in sumas), f"Ponderaciones base {base}: suman 1 en los 5 niveles")
+for nombre, t, k in [("ipc_division", div, ["division", "fecha"]), ("ipc_producto_base2010", p10, ["codigo", "fecha"]),
+                     ("ipc_producto_base2022", p22, ["codigo", "fecha"]), ("ipc_producto_empalme", emp, ["producto", "fecha"]),
+                     ("ims_nominal_real", ims, ["fecha"]), ("alquileres", alq, ["serie", "codigo_depto", "fecha"]),
+                     ("pvp_combustibles", pvp, ["producto_original", "fecha_vigencia"])]:
+    ok(not t.duplicated(k).any(), f"{nombre}: sin duplicados en {'+'.join(k)}")
+ok(meses_continuos(ipc.fecha) and meses_continuos(ims.fecha), "IPC general e IMS: meses continuos, sin huecos")
+ok(ims[["ims_nominal", "salario_real"]].notna().all().all() and (ims.ims_nominal > 0).all(), "IMS: sin faltantes ni valores ≤0")
+
+# Salario real: recálculo IMS/IPC vs oficial
+malos = ims[ims.dif_recalculo_pct.abs() > 0.1]
+ok(malos.fecha.dt.strftime("%Y-%m").tolist() == ["1974-06", "1990-06"],
+   f"Salario real oficial = IMS/IPC (dif. ≤0,1 %) en {len(ims) - len(malos)} de {len(ims)} meses; excepciones conocidas: {malos.fecha.dt.strftime('%Y-%m').tolist()}")
+ok((ims.nota.fillna("") != "").sum() == 2, "Salario real: las 2 excepciones están marcadas [sin verificar]")
+
+# Nafta: ANCAP vs precio medio del IPC (dos caminos)
+sup = pvp[pvp.producto_original.isin(["Super 95 SP", "Super 95-SP", "Super 95- 30-S", "Super 95-30S"])].sort_values("fecha_vigencia")
+for f in ("2010-12-01", "2018-12-01", "2022-10-01"):
+    a = sup[sup.fecha_vigencia <= f].precio_pesos_uy.iloc[-1]
+    b = p10[(p10.codigo == "07221010") & (p10.fecha == f)].precio_medio.iloc[0]
+    ok(abs(a / b - 1) < 0.005, f"Nafta {f[:7]}: Super 95 ANCAP {a:.2f} vs precio medio IPC {b:.2f} (dif. {abs(a / b - 1) * 100:.2f} %)")
+ok(pvp.precio_moneda_original.isna().sum() == 1, "ANCAP: un solo precio ilegible ('1 80,00', oct-1990), marcado y vacío")
+
+# Alquileres: suma de departamentos y promedio ponderado
+for serie in ("cerrada", "abierta"):
+    a = alq[alq.serie == serie]
+    dep = a[a.codigo_depto != "00"]
+    tot = a[a.codigo_depto == "00"].set_index("fecha")
+    s = dep.groupby("fecha").contratos_vigentes.sum()
+    ok((s - tot.contratos_vigentes).abs().max() == 0 and dep.groupby("fecha").size().eq(19).all(),
+       f"Alquileres {serie}: 19 departamentos y su suma = total país en todos los meses")
+    pp = (dep.precio_promedio * dep.contratos_vigentes).groupby(dep.fecha).sum() / s
+    ok(((pp / tot.precio_promedio - 1).abs() * 100).max() < 0.01, f"Alquileres {serie}: precio total = promedio ponderado de departamentos (≤0,01 %)")
+
+# Censo: sumas (el INE avisa diferencias de redondeo por ponderación)
+T = ten[ten.categoria_vivienda == "Total"]
+for area in ("Total", "Urbana", "Rural"):
+    x = T[T.area == area]
+    dif = abs(x[x.nivel == "tenencia"].hogares.sum() - x[x.nivel == "total_area"].hogares.iloc[0])
+    ok(dif <= 2, f"Censo hogares {area}: suma de tenencias = total (dif. {dif:.0f}, redondeo)")
+tot = lambda a: T[(T.area == a) & (T.nivel == "total_area")].hogares.iloc[0]
+ok(tot("Urbana") + tot("Rural") == tot("Total"), "Censo hogares: urbana + rural = total")
+ok((pob.poblacion / pob.area_km2 - pob.densidad_hab_km2).abs().max() < 1e-6, "Censo: densidad = población / área")
+
+# PPI
+ok((ppi.nota.fillna("") != "").sum() == 2, "PPI URSEA: 2 filas con fecha_vigencia repetida, marcadas")
+
+print()
+if FALLAS:
+    print(f"FALLARON {len(FALLAS)} chequeos.")
+    sys.exit(1)
+print("Todos los chequeos pasan.")
