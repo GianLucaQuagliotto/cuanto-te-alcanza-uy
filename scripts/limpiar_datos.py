@@ -16,6 +16,8 @@ Reglas:
     10_datos_limpios/DICCIONARIO.md.
 """
 import datetime
+import json
+import math
 import os
 import re
 import sys
@@ -421,6 +423,41 @@ def censo_hogares_tenencia():
     return pd.DataFrame(filas)
 
 
+# Límites departamentales (IDE). El archivo trae un CONTORNO por departamento (MultiLineString de una
+# sola línea). 16 contornos ya cierran; Montevideo, Durazno y Rocha tienen un hueco de 1, 7 y 20 metros
+# entre el primer y el último punto: se cierran repitiendo el primer punto. HUECO_MAX_M frena si
+# aparece un hueco mayor (sería un error del archivo, no algo para arreglar a ojo).
+HUECO_MAX_M = 50
+
+
+def _metros(a, b):
+    return math.hypot((a[0] - b[0]) * 111320 * math.cos(math.radians(a[1])), (a[1] - b[1]) * 110574)
+
+
+def departamentos_geo():
+    with open(ruta("11_Mapas_IDE", "Limites_departamentales_IDE.geojson"), encoding="utf-8") as f:
+        g = json.load(f)
+    feats = []
+    for ft in g["features"]:
+        geom = ft["geometry"]
+        assert geom["type"] == "MultiLineString" and len(geom["coordinates"]) == 1, ft["properties"]
+        anillo = [list(map(float, p[:2])) for p in geom["coordinates"][0]]
+        hueco = _metros(anillo[0], anillo[-1])
+        assert hueco <= HUECO_MAX_M, (ft["properties"]["admlnm"], hueco)
+        if hueco > 0:
+            anillo.append(anillo[0])
+        cod = CODIGO_DEPTO[sin_tildes(ft["properties"]["admlnm"])]
+        feats.append({"type": "Feature",
+                      "properties": {"codigo_depto": cod, "departamento": DEPARTAMENTOS[cod],
+                                     "nombre_original": ft["properties"]["admlnm"],
+                                     "hueco_cerrado_m": round(hueco, 3),
+                                     "fecha_datos": ft["properties"]["datsor"]},
+                      "geometry": {"type": "Polygon", "coordinates": [anillo]}})
+    feats.sort(key=lambda f: f["properties"]["codigo_depto"])
+    assert [f["properties"]["codigo_depto"] for f in feats] == sorted(DEPARTAMENTOS), "faltan o se repiten departamentos"
+    return {"type": "FeatureCollection", "crs": g["crs"], "features": feats}
+
+
 def main():
     os.makedirs(SALIDA, exist_ok=True)
     print("Limpiando bases -> 10_datos_limpios/")
@@ -440,6 +477,11 @@ def main():
     guardar(alquileres(), "alquileres.csv")
     guardar(censo_poblacion(), "censo_poblacion.csv")
     guardar(censo_hogares_tenencia(), "censo_hogares_tenencia.csv")
+    geo = departamentos_geo()
+    with open(os.path.join(SALIDA, "departamentos.geojson"), "w", encoding="utf-8", newline="\n") as f:
+        json.dump(geo, f, ensure_ascii=False, separators=(",", ":"))
+        f.write("\n")
+    print(f"  departamentos.geojson: {len(geo['features'])} polígonos")
     print("Listo.")
 
 

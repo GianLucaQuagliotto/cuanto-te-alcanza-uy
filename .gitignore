@@ -2,10 +2,12 @@
 # No se suben: evita republicar archivos de terceros y mantiene el repo liviano.
 0[1-9]_*/*
 !0[1-9]_*/LEEME_manual.md
+11_Mapas_IDE/
 
 # Tablas limpias: se regeneran con scripts/limpiar_datos.py. No se suben hasta confirmar
 # las condiciones de uso de cada fuente (son derivadas casi directas de los originales).
 10_datos_limpios/*.csv
+10_datos_limpios/*.geojson
 
 # Python / Node / sistema
 __pycache__/

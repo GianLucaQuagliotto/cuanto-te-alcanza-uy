@@ -357,6 +357,199 @@ def nafta():
     print(f"  EcoSupra vs Supra 1993-2003: {sens.min():+.1f} % a {sens.max():+.1f} %")
 
 
+# ------------------------------------------------------------------ Capítulo 03: alquiler
+# Dos fuentes que NO se mezclan:
+#  1) Serie larga: índice "alquiler" del IPC (INE), dic-2010 en adelante, empalmado en oct-2022 con
+#     el método del INE (ver ipc_producto_empalme). Mide cuánto cambian los precios de los alquileres.
+#  2) Panel de alquileres vigentes del INE (registros de garantías), en pesos corrientes:
+#     serie "cerrada" (SGA + ANDA, nov-2019 a mar-2026) y serie "abierta" (más fuentes, media
+#     recortada al 95 %, desde set-2025). Cobertura y método distintos: nunca se empalman ni se
+#     comparan entre sí; cada una se compara solo consigo misma.
+ANIOS_ALQ = (2011, 2020)       # el índice arranca en dic-2010: 2011 es el primer año completo
+GEO_TOLERANCIA = 0.003         # grados (~300 m): simplificación del mapa; a la escala de la página 1 px ≈ 0,01°
+GEO_DECIMALES = 4              # ~10 m
+BOLETINES_ALQ = [              # boletines técnicos del INE usados para verificar (cifras en chequeos.py)
+    ("2025-09", "cerrada", "2025/IAI%20Alquileres%20Setiembre%202025.html"),
+    ("2025-12", "cerrada", "2025/IAI%20Alquileres%20Diciembre%202025.html"),
+    ("2026-03", "cerrada", "2026/IAI%20Alquileres%20Marzo%202026.html"),
+    ("2026-06", "abierta", "2026/IAI%20Alquileres%20Junio%202026.html"),
+    ("2026-07", "abierta", "2026/IAI%20Alquileres%20Julio%202026.html"),
+]
+URL_BOLETIN = "https://www5.ine.gub.uy/documents/Estad%C3%ADsticasecon%C3%B3micas/HTML/IAI/Alquileres/"
+
+
+def _simplificar(pts, tol):
+    """Douglas-Peucker iterativo sobre un anillo cerrado (conserva primer y último punto)."""
+    keep = [False] * len(pts)
+    keep[0] = keep[-1] = True
+    pila = [(0, len(pts) - 1)]
+    while pila:
+        a, b = pila.pop()
+        (x1, y1), (x2, y2) = pts[a], pts[b]
+        dx, dy = x2 - x1, y2 - y1
+        n = (dx * dx + dy * dy) ** 0.5
+        dmax, imax = 0.0, None
+        for i in range(a + 1, b):
+            x, y = pts[i]
+            d = abs(dy * x - dx * y + x2 * y1 - y2 * x1) / n if n else ((x - x1) ** 2 + (y - y1) ** 2) ** 0.5
+            if d > dmax:
+                dmax, imax = d, i
+        if imax is not None and dmax > tol:
+            keep[imax] = True
+            pila += [(a, imax), (imax, b)]
+    return [p for p, k in zip(pts, keep) if k]
+
+
+def mapa_web():
+    """Polígonos simplificados para la web. Anillo exterior en sentido horario (convención de d3-geo)."""
+    with open(os.path.join(LIMPIOS, "departamentos.geojson"), encoding="utf-8") as f:
+        g = json.load(f)
+    feats = []
+    for ft in g["features"]:
+        anillo = ft["geometry"]["coordinates"][0]
+        # El anillo es cerrado: se simplifica en dos mitades para no colapsar el primer punto.
+        m = len(anillo) // 2
+        s = _simplificar(anillo[:m + 1], GEO_TOLERANCIA)[:-1] + _simplificar(anillo[m:], GEO_TOLERANCIA)
+        s = [[round(x, GEO_DECIMALES), round(y, GEO_DECIMALES)] for x, y in s]
+        s = [p for i, p in enumerate(s) if i == 0 or p != s[i - 1]]
+        assert s[0] == s[-1] and len(s) >= 4
+        area2 = sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(s, s[1:]))
+        if area2 > 0:      # antihorario en lon/lat -> se invierte
+            s = s[::-1]
+        feats.append({"type": "Feature", "properties": {"codigo_depto": ft["properties"]["codigo_depto"],
+                                                        "departamento": ft["properties"]["departamento"]},
+                      "geometry": {"type": "Polygon", "coordinates": [s]}})
+    return {"type": "FeatureCollection", "features": feats}
+
+
+def alquiler():
+    emp = leer("ipc_producto_empalme", ["fecha"])
+    ipc = leer("ipc_general", ["fecha"]).set_index("fecha").indice
+    tims = leer("ims_nominal_real", ["fecha"]).set_index("fecha")
+    smn = leer("salario_minimo", ["fecha_vigencia"]).set_index("fecha_vigencia").importe_pesos_uy.sort_index()
+    alq = leer("alquileres", ["fecha"])
+    alq["codigo_depto"] = alq.codigo_depto.astype(int).map(lambda c: f"{c:02d}")
+
+    # ---------------------------------------------------------------- 1) serie larga (IPC)
+    ia = emp[emp.producto == "alquiler"].set_index("fecha").indice
+    meses = ia.index[ia.index.isin(tims.index) & ia.index.isin(ipc.index)]
+    assert len(pd.date_range(meses[0], meses[-1], freq="MS")) == len(meses)
+    ultimo = meses[-1]
+    df = pd.DataFrame({"ipc_alquiler": ia[meses], "ipc": ipc[meses], "salario_real": tims.salario_real[meses],
+                       "nota": tims.nota[meses]})
+    df["alquiler_real"] = df.ipc_alquiler / df.ipc          # en unidades de IPC; la web lo pasa a año base = 100
+    u12 = df.loc[ultimo - pd.DateOffset(months=11):ultimo]
+    assert len(u12) == 12
+    anual = df[["alquiler_real", "salario_real"]].groupby(df.index.year).agg(["mean", "count"])
+
+    def prom(col, anio):
+        assert anual.loc[anio, (col, "count")] == 12, f"{col} {anio} incompleto"
+        return anual.loc[anio, (col, "mean")]
+
+    comparaciones = {}
+    for a in ANIOS_ALQ:            # cociente de promedios, igual que los capítulos 01 y 02
+        r_alq = u12.alquiler_real.mean() / prom("alquiler_real", a)
+        r_sr = u12.salario_real.mean() / prom("salario_real", a)
+        comparaciones[str(a)] = {"alquiler_real_var_pct": (r_alq - 1) * 100,
+                                 "salario_real_var_pct": (r_sr - 1) * 100,
+                                 "poder_compra_var_pct": (r_sr / r_alq - 1) * 100}
+    # Año de máximo del alquiler real (promedio anual, años completos): describe la trayectoria.
+    completos = anual[anual[("alquiler_real", "count")] == 12][("alquiler_real", "mean")]
+    pico = int(completos.idxmax())
+
+    # ---------------------------------------------------------------- 2) panel del INE
+    smn_mes = lambda f: float(smn[smn.index <= f].iloc[-1])
+    tot = alq[alq.codigo_depto == "00"].sort_values(["serie", "fecha"])
+    panel = []
+    for s, g in tot.groupby("serie"):
+        fs = pd.date_range(g.fecha.min(), g.fecha.max(), freq="MS")
+        assert list(g.fecha) == list(fs), f"serie {s}: meses faltantes"
+        for _, r in g.iterrows():
+            sm = smn_mes(r.fecha)
+            panel.append({"serie": s, "mes": r.fecha.strftime("%Y-%m"), "precio": float(r.precio_promedio),
+                          "contratos": int(r.contratos_vigentes), "smn": sm, "en_smn": float(r.precio_promedio) / sm})
+    cerr = [p for p in panel if p["serie"] == "cerrada"]
+    abie = [p for p in panel if p["serie"] == "abierta"]
+
+    # Mapa: último mes de la serie abierta, por departamento, y variación contra 12 meses antes (misma serie).
+    ab = alq[alq.serie == "abierta"]
+    f_ult = ab.fecha.max()
+    f_ant = f_ult - pd.DateOffset(months=12)
+    assert (ab.fecha == f_ant).any(), "la serie abierta no tiene 12 meses atrás"
+    sm_ult = smn_mes(f_ult)
+    u = ab[ab.fecha == f_ult].set_index("codigo_depto")
+    a12 = ab[ab.fecha == f_ant].set_index("codigo_depto")
+    total_contratos = u.loc["00", "contratos_vigentes"]
+    deptos = [{"codigo_depto": c, "departamento": r.departamento, "precio": float(r.precio_promedio),
+               "contratos": int(r.contratos_vigentes), "participacion_pct": float(r.contratos_vigentes / total_contratos * 100),
+               "en_smn": float(r.precio_promedio / sm_ult),
+               "precio_var12_pct": float((r.precio_promedio / a12.loc[c, "precio_promedio"] - 1) * 100)}
+              for c, r in u.iterrows()]
+
+    cifras = {
+        "ipc": {"ultimo_mes": ultimo.strftime("%Y-%m"),
+                "ventana_reciente": {"desde": u12.index[0].strftime("%Y-%m"), "hasta": ultimo.strftime("%Y-%m")},
+                "comparaciones": comparaciones, "anio_pico_alquiler_real": pico,
+                "anios_base": [int(a) for a in completos.index],
+                "definicion_periodos": "cociente de promedios"},
+        "panel": {"ultimo_mes": f_ult.strftime("%Y-%m"), "mes_12_antes": f_ant.strftime("%Y-%m"),
+                  "smn_en_ultimo_mes": sm_ult, "precio_total": float(u.loc["00", "precio_promedio"]),
+                  "contratos_total": int(total_contratos), "en_smn_total": float(u.loc["00", "precio_promedio"] / sm_ult),
+                  "precio_var12_pct_total": float((u.loc["00", "precio_promedio"] / a12.loc["00", "precio_promedio"] - 1) * 100),
+                  "cerrada": {"desde": cerr[0]["mes"], "hasta": cerr[-1]["mes"], "en_smn_ini": cerr[0]["en_smn"],
+                              "en_smn_fin": cerr[-1]["en_smn"], "contratos_fin": cerr[-1]["contratos"]},
+                  "abierta": {"desde": abie[0]["mes"], "hasta": abie[-1]["mes"], "contratos_ini": abie[0]["contratos"]},
+                  # Cobertura declarada por el INE en sus boletines (texto, no cálculo):
+                  "cobertura": {"cerrada": "SGA y ANDA: un 33,5 % de los contratos de alquiler de vivienda",
+                                "abierta": "con las nuevas fuentes, un 55,4 % del mercado (primer semestre 2025)"}},
+    }
+
+    log = log_descargas()
+    salida = {
+        "meta": {
+            "generado": dt.date.today().isoformat(),
+            "fuentes": [
+                fuente(log, "IPC_por_producto_Pais_2011-2022_base2010.xls", "INE",
+                       "IPC por producto, base diciembre 2010 (alquiler de vivienda principal)"),
+                fuente(log, "IPC_por_producto_Pais_desde2022-11_base2022.xlsx", "INE",
+                       "IPC por producto, base octubre 2022 (alquileres)"),
+                fuente(log, "Alquileres_vigentes_precio_promedio_por_departamento_2019-2026_serie_cerrada.xlsx", "INE",
+                       "Alquileres vigentes: precio promedio por departamento (serie cerrada)"),
+                fuente(log, "Alquileres_vigentes_cantidad_por_departamento_2019-2026_serie_cerrada.xlsx", "INE",
+                       "Alquileres vigentes: cantidad por departamento (serie cerrada)"),
+                fuente(log, "Alquileres_vigentes_precio_promedio_por_departamento_desde2025-09.xlsx", "INE",
+                       "Alquileres vigentes: precio promedio por departamento (desde setiembre 2025)"),
+                fuente(log, "Alquileres_vigentes_cantidad_por_departamento_desde2025-09.xlsx", "INE",
+                       "Alquileres vigentes: cantidad por departamento (desde setiembre 2025)"),
+                fuente(log, "Limites_departamentales_IDE.geojson", "IDE Uruguay",
+                       "Límites departamentales (escala 1:50.000, datos del 21/06/2019)"),
+            ],
+            "boletines": [{"mes": m, "serie": s, "url": URL_BOLETIN + p} for m, s, p in BOLETINES_ALQ],
+            "geo": {"tolerancia_grados": GEO_TOLERANCIA, "decimales": GEO_DECIMALES},
+        },
+        "cifras": cifras,
+        "ipc": [{"mes": f.strftime("%Y-%m"), "ipc_alquiler": sig(r.ipc_alquiler), "ipc": sig(r.ipc),
+                 "alquiler_real": sig(r.alquiler_real), "salario_real": sig(r.salario_real),
+                 **({"nota": r.nota} if isinstance(r.nota, str) else {})} for f, r in df.iterrows()],
+        "panel": panel,
+        "departamentos": deptos,
+    }
+    for nombre, obj in (("alquiler.json", salida), ("departamentos.geojson", mapa_web())):
+        ruta = os.path.join(SALIDA, nombre)
+        with open(ruta, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(obj, f, ensure_ascii=False, separators=(",", ":"), default=float)
+            f.write("\n")
+        print(f"Escrito {os.path.relpath(ruta, RAIZ)} ({os.path.getsize(ruta) / 1024:.0f} KB)")
+    p = cifras["panel"]
+    print(f"  Panel (abierta) {p['ultimo_mes']}: ${p['precio_total']:.0f} = {p['en_smn_total']:.3f} salarios mínimos "
+          f"(SMN ${p['smn_en_ultimo_mes']:.0f}); var 12 meses {p['precio_var12_pct_total']:+.2f} %")
+    print(f"  Cerrada: {p['cerrada']['desde']} {p['cerrada']['en_smn_ini']:.3f} -> {p['cerrada']['hasta']} {p['cerrada']['en_smn_fin']:.3f} SMN")
+    for a, c in comparaciones.items():
+        print(f"  IPC vs {a}: alquiler real {c['alquiler_real_var_pct']:+.2f} %, salario real {c['salario_real_var_pct']:+.2f} %, "
+              f"poder de compra en alquiler {c['poder_compra_var_pct']:+.2f} %  (pico del alquiler real: {pico})")
+
+
 if __name__ == "__main__":
     main()
     nafta()
+    alquiler()

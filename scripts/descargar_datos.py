@@ -10,7 +10,7 @@ Uso:
 
 Garantias que chequea por cada archivo:
   1. El link (y la redireccion final) tiene que ser de un dominio oficial: *.gub.uy o ancap.com.uy
-  2. El archivo tiene que ser del tipo que dice su extension (xlsx/xls/ods/pdf/csv/html)
+  2. El archivo tiene que ser del tipo que dice su extension (xlsx/xls/ods/pdf/csv/html/geojson)
      y no una pagina de error disfrazada
   3. Se guarda el hash SHA-256, la URL y la fecha en 00_LOG_descargas.csv
 
@@ -86,6 +86,14 @@ add(c, "Censo2023_viviendas_por_area_y_tenencia.xlsx", cen + "Hogares/Cuadro_1_H
 add(c, "Censo2023_poblacion_superficie_densidad_por_departamento.xlsx", cen + "Personas/Cuadro_12_CAR_2023.xlsx")
 
 
+# --------------------------------------------------------- 11 Mapas (IDE Uruguay, catálogo de datos abiertos)
+# Límites departamentales (IDE, escala 1:50.000, fecha de los datos 21/06/2019). Vienen como CONTORNOS
+# (MultiLineString), no como polígonos: limpiar_datos.py los cierra y los convierte en polígonos.
+c = "11_Mapas_IDE"
+add(c, "Limites_departamentales_IDE.geojson",
+    "https://catalogodatos.gub.uy/dataset/9bfa6e97-f40f-437e-aa13-a3406c50f762/resource/"
+    "3c1b430a-c010-4db1-880d-bdc0f11e4ce9/download/departamentos.geojson")
+
 # --------------------------------------------------------- motor
 def host_oficial(url):
     h = (urlparse(url).hostname or "").lower()
@@ -101,6 +109,8 @@ def tipo_ok(nombre, datos):
         return datos[:4] == b"\xd0\xcf\x11\xe0"
     if ext == "pdf":
         return datos[:4] == b"%PDF"
+    if ext == "geojson":
+        return b'"FeatureCollection"' in datos[:2000]
     if ext == "html":
         return b"<table" in datos.lower()
     if ext == "csv":

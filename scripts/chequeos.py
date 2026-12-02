@@ -376,6 +376,125 @@ else:
        f"Nafta: ANCAP vs precio medio del IPC en {len(dif)} meses ({ref.index[0]:%Y-%m} a {ref.index[-1]:%Y-%m}), dif. máx. {dif.max():.2f} %")
     ok(N["cifras"]["precio_vigente"]["precio"] == v.iloc[-1], f"Nafta web: precio vigente = último de ANCAP ({v.iloc[-1]})")
 
+# ================================================================ F) alquiler (capítulo 03)
+print("\nF) Alquiler")
+import math
+import unicodedata
+
+# Valores publicados en los boletines técnicos del INE "Mercado de alquileres" (leídos el 2/12/2026).
+# URL: https://www5.ine.gub.uy/documents/Estadísticaseconómicas/HTML/IAI/Alquileres/<año>/IAI Alquileres <Mes> <año>.html
+# Desde el boletín de junio 2026 la serie abierta usa media recortada al 95 % y corrige las cantidades
+# desde set-2025: por eso el boletín de abril 2026 ($22.432) ya no coincide y no se usa.
+BOLETINES = {("cerrada", "2025-09"): (20937, 88878), ("cerrada", "2025-12"): (21177, 88969),
+             ("cerrada", "2026-03"): (21400, 89404), ("abierta", "2026-06"): (22245, 149789),
+             ("abierta", "2026-07"): (22278, 152943)}
+for (serie, m), (precio, cant) in BOLETINES.items():
+    x = alq[(alq.serie == serie) & (alq.codigo_depto == "00") & (alq.fecha == pd.Timestamp(m + "-01"))]
+    ok(len(x) == 1 and x.precio_promedio.iloc[0] == precio and x.contratos_vigentes.iloc[0] == cant,
+       f"Alquileres {serie} {m}: ${precio} y {cant} contratos = boletín técnico del INE")
+# Boletín de julio 2026: participación de cada departamento en los contratos vigentes (%, 2 decimales).
+PART_JUL26 = {"Canelones": 11.66, "Maldonado": 4.22, "Colonia": 2.69, "Paysandú": 1.96, "San José": 1.92}
+j = alq[(alq.serie == "abierta") & (alq.fecha == "2026-07-01")].set_index("departamento").contratos_vigentes
+calc = {d: round(j[d] / j["Total país"] * 100, 2) for d in PART_JUL26}
+ok(calc == PART_JUL26, f"Alquileres abierta jul-2026: participación por departamento = boletín ({calc})")
+
+ruta_a = os.path.join(RAIZ, "web", "public", "data", "alquiler.json")
+ruta_g = os.path.join(RAIZ, "web", "public", "data", "departamentos.geojson")
+if not (os.path.exists(ruta_a) and os.path.exists(ruta_g)):
+    ok(False, "faltan alquiler.json o departamentos.geojson (correr scripts/exportar_web.py)")
+else:
+    A = json.load(open(ruta_a, encoding="utf-8"))
+    # --- serie larga: empalme rehecho desde las tablas por producto (no desde ipc_producto_empalme)
+    b10 = p10[p10.codigo.str.zfill(8) == "04110010"].set_index("fecha").indice.dropna()
+    b22 = p22[p22.codigo.str.zfill(8) == "04110000"].set_index("fecha").indice.dropna()
+    corte = pd.Timestamp("2022-10-01")
+    ok(abs(b22[corte] - 100) < 1e-6, "Alquiler IPC: el índice base 2022 vale 100 en oct-2022")
+    rec = pd.concat([b10[b10.index <= corte] * 100 / b10[corte], b22[b22.index > corte]])
+    fa = pd.DataFrame(A["ipc"])
+    fa["fecha"] = pd.to_datetime(fa.mes + "-01")
+    fa = fa.set_index("fecha")
+    ok(((fa.ipc_alquiler / rec.reindex(fa.index) - 1).abs() < 1e-8).all(),
+       f"Alquiler web: índice del IPC = empalme rehecho desde base 2010 y base 2022 ({len(fa)} meses)")
+    ok((fa.ipc - I.reindex(fa.index)).abs().max() < 1e-6, "Alquiler web: IPC general = serie oficial")
+    sr_of = ims.set_index("fecha").salario_real
+    ok((fa.salario_real - sr_of.reindex(fa.index)).abs().max() < 1e-6, "Alquiler web: salario real = serie oficial del INE")
+    real = rec.reindex(fa.index) / I.reindex(fa.index)
+    u = fa.index.max()
+    ven = fa.index[fa.index > u - pd.DateOffset(months=12)]
+    for anio, c in A["cifras"]["ipc"]["comparaciones"].items():
+        en = fa.index[fa.index.year == int(anio)]
+        ok(len(en) == 12 and len(ven) == 12, f"Alquiler web: {anio} y últimos 12 meses completos")
+        ra = real[ven].mean() / real[en].mean()
+        rs = sr_of[ven].mean() / sr_of[en].mean()
+        for clave, x in (("alquiler_real_var_pct", ra), ("salario_real_var_pct", rs), ("poder_compra_var_pct", rs / ra)):
+            ok(abs((x - 1) * 100 - c[clave]) < 1e-8, f"Alquiler web: {clave} vs {anio} = {c[clave]:.4f} (recalculado {(x - 1) * 100:.4f})")
+    # Salario real vs 2020 debe ser el mismo número del capítulo 01 (misma ventana, misma serie).
+    ok(abs(A["cifras"]["ipc"]["comparaciones"]["2020"]["salario_real_var_pct"] - W["cifras"]["comparaciones"]["2020"]["salario_real_var_pct"]) < 1e-9,
+       "Alquiler web: salario real vs 2020 = cifra del capítulo 01")
+
+    # --- panel: relectura del Excel original de la serie abierta (openpyxl), TODOS los departamentos
+    def norm(t):
+        return "".join(ch for ch in unicodedata.normalize("NFKD", str(t)) if not unicodedata.combining(ch)).upper().strip()
+    ult = A["cifras"]["panel"]["ultimo_mes"]
+    leido = {}
+    for arch, campo in (("precio_promedio", "precio"), ("cantidad", "contratos")):
+        ws = openpyxl.load_workbook(ruta("05_Alquileres_INE", f"Alquileres_vigentes_{arch}_por_departamento_desde2025-09.xlsx"), read_only=True).active
+        rr = list(ws.iter_rows(values_only=True))
+        anios, a_ = [], None
+        for v_ in rr[0][1:]:
+            a_ = v_ if v_ is not None else a_
+            anios.append(int(a_))
+        fe = [f"{y}-{MESES[str(m).strip().lower()]:02d}" for y, m in zip(anios, rr[1][1:])]
+        col = fe.index(ult) + 1
+        for r in rr[2:]:
+            if r[0] and r[col] is not None:
+                leido.setdefault(norm(r[0]).replace("TOTAL GENERAL", "TOTAL PAIS"), {})[campo] = float(r[col])
+    web = {norm(d["departamento"]): d for d in A["departamentos"]}
+    coinc = all(web[k]["precio"] == leido[k]["precio"] and web[k]["contratos"] == leido[k]["contratos"] for k in web)
+    ok(set(web) <= set(leido) and len(web) == 20 and coinc,
+       f"Alquiler web: precio y contratos de {ult} en los 19 departamentos + total = Excel original releído con openpyxl")
+    sm = smn.sort_values("fecha_vigencia")
+    sm_mes = lambda m: sm[sm.fecha_vigencia <= pd.Timestamp(m + "-01")].importe_pesos_uy.iloc[-1]
+    ok(all(abs(d["en_smn"] - d["precio"] / sm_mes(ult)) < 1e-12 for d in A["departamentos"]),
+       f"Alquiler web: alquiler en salarios mínimos = precio ÷ salario mínimo vigente en {ult} (${sm_mes(ult):.0f})")
+    pn = pd.DataFrame(A["panel"])
+    ok(all(abs(r.en_smn - r.precio / sm_mes(r.mes)) < 1e-12 and r.smn == sm_mes(r.mes) for r in pn.itertuples()),
+       f"Alquiler web: panel ({len(pn)} meses de las dos series) en salarios mínimos = recálculo")
+    ok(set(pn.serie) == {"cerrada", "abierta"} and not pn.duplicated(["serie", "mes"]).any(),
+       "Alquiler web: las dos series del panel van separadas (sin empalme)")
+    ant = A["cifras"]["panel"]["mes_12_antes"]
+    a12 = alq[(alq.serie == "abierta") & (alq.fecha == pd.Timestamp(ant + "-01"))].set_index("codigo_depto").precio_promedio
+    ok(all(abs(d["precio_var12_pct"] - (d["precio"] / a12[d["codigo_depto"]] - 1) * 100) < 1e-9 for d in A["departamentos"]),
+       f"Alquiler web: variación en 12 meses ({ant} a {ult}) dentro de la serie abierta = recálculo")
+    # Coherencia entre fuentes distintas (no deben ser iguales, sí parecidas): variación de la serie
+    # cerrada en todo su período vs variación del índice de alquiler del IPC en el mismo período.
+    cz = pn[pn.serie == "cerrada"].set_index("mes").precio
+    v_panel = (cz.iloc[-1] / cz.iloc[0] - 1) * 100
+    v_ipc = (rec[pd.Timestamp(cz.index[-1] + "-01")] / rec[pd.Timestamp(cz.index[0] + "-01")] - 1) * 100
+    ok(abs(v_panel - v_ipc) < 5, f"Alquiler: serie cerrada {v_panel:+.1f} % vs índice del IPC {v_ipc:+.1f} % ({cz.index[0]} a {cz.index[-1]}), dif. < 5 puntos")
+
+    # --- mapa: 19 polígonos, códigos INE, anillos cerrados en sentido horario, áreas vs Censo
+    G = json.load(open(ruta_g, encoding="utf-8"))
+    cods = sorted(f["properties"]["codigo_depto"] for f in G["features"])
+    ok(cods == [f"{i:02d}" for i in range(1, 20)], "Mapa: 19 departamentos con código INE 01-19, sin repetir")
+    ok(set(cods) == {d["codigo_depto"] for d in A["departamentos"]} - {"00"}, "Mapa: los códigos del mapa = los del panel")
+    R = 6371007.2
+    def area_km2(r):
+        s_ = sum(math.radians(x2 - x1) * (2 + math.sin(math.radians(y1)) + math.sin(math.radians(y2)))
+                 for (x1, y1), (x2, y2) in zip(r, r[1:]))
+        return s_ * R * R / 2 / 1e6
+    sup = pob.set_index("codigo_depto").area_km2
+    difs = {}
+    for f in G["features"]:
+        r = f["geometry"]["coordinates"][0]
+        # Sentido horario = área plana (fórmula del cordón, lon/lat) negativa.
+        plana = sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(r, r[1:])) / 2
+        ok(r[0] == r[-1] and plana < 0, f"Mapa {f['properties']['departamento']}: anillo cerrado y en sentido horario")
+        difs[f["properties"]["codigo_depto"]] = (abs(area_km2(r)) / sup[f["properties"]["codigo_depto"]] - 1) * 100
+    peor = max(difs, key=lambda k: abs(difs[k]))
+    ok(max(abs(v_) for v_ in difs.values()) < 3.5,
+       f"Mapa: área de cada polígono vs superficie del Censo 2023 dentro de ±3,5 % (peor: {peor}, {difs[peor]:+.2f} %)")
+
 print()
 if FALLAS:
     print(f"FALLARON {len(FALLAS)} chequeos.")
