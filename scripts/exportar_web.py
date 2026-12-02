@@ -44,7 +44,7 @@ SMN_DESDE = "2010-01"   # "IPC ... base octubre 2022 = 100" (INE)
 
 
 def leer(nombre, fechas):
-    return pd.read_csv(os.path.join(LIMPIOS, nombre + ".csv"), parse_dates=fechas)
+    return pd.read_csv(os.path.join(LIMPIOS, nombre + ".csv"), parse_dates=fechas, low_memory=False)
 
 
 def sig(x, n=10):
@@ -178,5 +178,161 @@ def main():
               f"IMS nominal {c['ims_nominal_var_pct']:+.2f} %, IPC {c['ipc_var_pct']:+.2f} %")
 
 
+# ------------------------------------------------------------------ Capítulo 02: nafta
+# Cadena de la nafta "súper" de ANCAP (decisión documentada en METODOLOGIA.md):
+# producto que rige en cada tramo; cada nombre aparece solo en su era.
+CADENA_NAFTA = ["Super", "95 Supra", "Super 95 SP", "Super 95-SP", "Super 95- 30-S", "Super 95-30S"]
+# Alternativa 1993-2003 (sensibilidad): la "95 EcoSupra" en lugar de la "95 Supra".
+CADENA_NAFTA_ALT = ["Super", "95 EcoSupra", "Super 95 SP", "Super 95-SP", "Super 95- 30-S", "Super 95-30S"]
+NAFTA_DESDE = "1975-01"   # el primer precio publicado es del 6/12/1974: dic-1974 queda incompleto
+TANQUE_LITROS = 45        # supuesto editable en la calculadora (no es dato)
+HORAS_MES = 190           # supuesto editable en la calculadora: unas 44 horas por semana (44 × 52 / 12 ≈ 190)
+
+
+def precio_vigente(pvp, cadena):
+    """Precios de la cadena, uno por fecha de vigencia (en pesos uruguayos)."""
+    p = pvp[pvp.producto_original.isin(cadena)].dropna(subset=["precio_pesos_uy"])
+    p = p.drop_duplicates(["fecha_vigencia", "precio_pesos_uy"])  # 04/04/2014 y cortes repetidos
+    assert not p.fecha_vigencia.duplicated().any(), "dos precios distintos para la misma fecha en la cadena"
+    return p.set_index("fecha_vigencia").sort_index()
+
+
+def promedio_mensual(vig, hasta):
+    """Precio promedio de cada mes ponderado por los días en que rigió cada precio
+    (un precio rige desde su fecha hasta la fecha del siguiente). Así se compara con el
+    IPC, que también promedia el mes."""
+    dias = pd.date_range(vig.index[0], hasta + pd.offsets.MonthEnd(0), freq="D")
+    diario = vig.precio_pesos_uy.reindex(dias, method="ffill")
+    return diario.groupby(diario.index.to_period("M")).mean().to_timestamp()
+
+
+def nafta():
+    pvp = leer("pvp_combustibles", ["fecha_vigencia"])
+    assert pvp.conversion_verificada.all()
+    ipc = leer("ipc_general", ["fecha"]).set_index("fecha").indice
+    ims = leer("ims_nominal_real", ["fecha"]).set_index("fecha").ims_nominal
+    smn = leer("salario_minimo", ["fecha_vigencia"]).set_index("fecha_vigencia").importe_pesos_uy.sort_index()
+
+    vig = precio_vigente(pvp, CADENA_NAFTA)
+    ultimo = min(ipc.index[-1], ims.index[-1])          # último mes con IPC e IMS
+    meses = pd.date_range(NAFTA_DESDE + "-01", ultimo, freq="MS")
+    precio = promedio_mensual(vig, ultimo)[meses]
+    precio_alt = promedio_mensual(precio_vigente(pvp, CADENA_NAFTA_ALT), ultimo)[meses]
+    assert precio.notna().all()
+
+    smn_nom = smn.reindex(meses, method="ffill")
+    smn_nom[smn_nom.index < pd.Timestamp(SMN_DESDE + "-01")] = float("nan")
+    df = pd.DataFrame({
+        "precio_nominal": precio,
+        "precio_real": precio * ipc[ultimo] / ipc[meses],      # pesos del último mes
+        "litros_smn": smn_nom / precio,                          # cálculo propio, desde 2010
+        # Poder de compra del salario medio en nafta: IMS / precio. Índice sin unidad;
+        # se re-escala en la web al año base elegido.
+        "ims_sobre_precio": ims[meses] / precio,
+        "precio_alt": precio_alt,
+    })
+
+    u12 = df.loc[ultimo - pd.DateOffset(months=11):ultimo]
+    assert len(u12) == 12
+    anual = df.groupby(df.index.year).agg(["mean", "count"])
+
+    def prom(col, anio):
+        assert anual.loc[anio, (col, "count")] == 12, f"{col} {anio} incompleto"
+        return anual.loc[anio, (col, "mean")]
+
+    comparaciones = {}
+    for a in ANIOS_COMPARACION:
+        comparaciones[str(a)] = {
+            "precio_real_var_pct": var_pct(u12.precio_real.mean(), prom("precio_real", a)),
+            "litros_smn_var_pct": var_pct(u12.litros_smn.mean(), prom("litros_smn", a)),
+            "poder_compra_ims_var_pct": var_pct(u12.ims_sobre_precio.mean(), prom("ims_sobre_precio", a)),
+            "litros_smn_prom_anio": prom("litros_smn", a),
+            "precio_real_prom_anio": prom("precio_real", a),
+        }
+    # Contraste con el precio medio de la nafta que releva el INE para el IPC (dic-2010 a oct-2022
+    # directo; después, proyectado con el índice de la nafta base 2022). chequeos.py lo repite.
+    p10 = leer("ipc_producto_base2010", ["fecha"])
+    p22 = leer("ipc_producto_base2022", ["fecha"])
+    n10 = p10[p10.codigo.astype(str).str.zfill(8) == "07221010"].set_index("fecha").precio_medio.dropna()
+    n22 = p22[p22.codigo.astype(str).str.zfill(8) == "07222001"].set_index("fecha").indice
+    ref = pd.concat([n10, (n10.iloc[-1] * n22 / n22[n10.index[-1]]).loc[lambda s: s.index > n10.index[-1]]])
+    dif_ipc = ((df.precio_nominal.reindex(ref.index) / ref - 1).abs() * 100)
+    assert dif_ipc.notna().all() and len(ref) > 100
+    # Sensibilidad a la elección de nafta 1993-2003 (la página la menciona).
+    sens = (df.precio_alt / df.precio_nominal - 1)[(df.index >= "1993-03-01") & (df.index < "2004-01-01")] * 100
+
+    ult = vig.iloc[-1]
+    smn_vig = smn.iloc[-1]
+    cifras = {
+        "ultimo_mes": ultimo.strftime("%Y-%m"),
+        "ventana_reciente": {"desde": u12.index[0].strftime("%Y-%m"), "hasta": ultimo.strftime("%Y-%m")},
+        "precio_real_prom_reciente": u12.precio_real.mean(),
+        "litros_smn_prom_reciente": u12.litros_smn.mean(),
+        "comparaciones": comparaciones,
+        "precio_vigente": {"precio": float(ult.precio_pesos_uy), "desde": ult.name.strftime("%Y-%m-%d"),
+                           "producto": ult.producto_original},
+        "smn_vigente": {"importe": float(smn_vig), "desde": smn.index[-1].strftime("%Y-%m")},
+        "smn_desde": SMN_DESDE,
+        "tanque_litros_supuesto": TANQUE_LITROS,
+        "horas_mes_supuesto": HORAS_MES,
+        "contraste_ipc": {"desde": ref.index[0].strftime("%Y-%m"), "hasta": ref.index[-1].strftime("%Y-%m"),
+                          "meses": int(len(ref)), "dif_max_pct": float(dif_ipc.max())},
+        "sensibilidad_ecosupra_pct": {"min": float(sens.min()), "max": float(sens.max())},
+        "anios_base": [int(a) for a in anual.index if anual.loc[a, ("precio_real", "count")] == 12],
+        "anios_base_smn": [int(a) for a in anual.index if anual.loc[a, ("litros_smn", "count")] == 12],
+    }
+
+    log = log_descargas()
+    salida = {
+        "meta": {
+            "generado": dt.date.today().isoformat(),
+            "pesos_de": ultimo.strftime("%Y-%m"),
+            "cadena_productos": [
+                {"producto": nombre, "desde": vig[vig.producto_original == nombre].index.min().strftime("%Y-%m-%d"),
+                 "hasta": vig[vig.producto_original == nombre].index.max().strftime("%Y-%m-%d")}
+                for nombre in CADENA_NAFTA],
+            "cambios_moneda": [
+                {"fecha": "1975-07-01", "de": "pesos", "a": "nuevo peso (N$)", "equivalencia": 1000,
+                 "norma": "Decreto-Ley 14.316 (16/12/1974), art. 1",
+                 "url": "https://www.impo.com.uy/bases/decretos-ley/14316-1974/1", "consultado": "2026-12-01"},
+                {"fecha": "1993-03-01", "de": "nuevos pesos", "a": "peso uruguayo ($)", "equivalencia": 1000,
+                 "norma": "Ley 16.226 (29/10/1991), art. 498 y Decreto 636/992, art. 1",
+                 "url": "https://www.impo.com.uy/bases/decretos/636-1992/1", "consultado": "2026-12-01"},
+            ],
+            "fuentes": [
+                fuente(log, "ANCAP_historico_precios_venta_al_publico_1974-2026.html", "ANCAP",
+                       "Precios de venta al público de combustibles, histórico"),
+                fuente(log, "IPC_general_desde1937_base2022.xlsx", "INE",
+                       "Índice de los Precios del Consumo, total país (base octubre 2022 = 100)"),
+                fuente(log, "IMS_indice_general_desde1968.xls", "INE",
+                       "Índice Medio de Salarios, general, sin deflactar (base julio 2008 = 100)"),
+                fuente(log, "SALARIO_MINIMO_NACIONAL_historico.xls", "INE",
+                       "Salario Mínimo Nacional, histórico"),
+            ],
+        },
+        "cifras": cifras,
+        "series": [
+            {"mes": f.strftime("%Y-%m"),
+             "precio_nominal": sig(r.precio_nominal),
+             "precio_real": sig(r.precio_real),
+             "litros_smn": sig(r.litros_smn),
+             "ims_sobre_precio": sig(r.ims_sobre_precio)}
+            for f, r in df.iterrows()
+        ],
+    }
+    ruta = os.path.join(SALIDA, "nafta.json")
+    with open(ruta, "w", encoding="utf-8") as f:
+        json.dump(salida, f, ensure_ascii=False, separators=(",", ":"), default=float)
+        f.write("\n")
+    print(f"Escrito {os.path.relpath(ruta, RAIZ)} ({os.path.getsize(ruta) / 1024:.0f} KB, {len(df)} meses)")
+    print(f"  Precio vigente {cifras['precio_vigente']}; últimos 12 meses: precio real {u12.precio_real.mean():.2f}, "
+          f"litros por SMN {u12.litros_smn.mean():.1f}")
+    for a, c in comparaciones.items():
+        print(f"  vs {a}: precio real {c['precio_real_var_pct']:+.2f} %, litros por SMN {c['litros_smn_var_pct']:+.2f} %, "
+              f"poder de compra del salario medio en nafta {c['poder_compra_ims_var_pct']:+.2f} %")
+    print(f"  EcoSupra vs Supra 1993-2003: {sens.min():+.1f} % a {sens.max():+.1f} %")
+
+
 if __name__ == "__main__":
     main()
+    nafta()

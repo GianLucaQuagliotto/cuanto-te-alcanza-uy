@@ -301,6 +301,69 @@ else:
     texto = re.sub(r"\b100\b", "", texto)
     ok(not re.search(r"\d", texto), "Web: index.html sin cifras escritas a mano")
 
+# ================================================================ E) nafta (capítulo 02)
+# Cambios de moneda (texto leído en IMPO): nuevo peso = $ 1.000 desde el 1/7/1975 (DL 14.316, art. 1);
+# peso uruguayo = N$ 1.000 desde el 1/3/1993 (Decreto 636/992, art. 1). Los datos de ANCAP deben
+# cambiar de escala justo ahí: la fecha cae entre el último precio viejo y el primero nuevo, y con
+# ÷1000 la suba de la nafta en ese hueco queda por debajo de la del IPC (con ÷100 o ÷10.000 no).
+sup_vieja = pvp[pvp.producto_original.isin(["Super", "95 Supra"])].sort_values("fecha_vigencia")
+for fecha_norma in ("1975-07-01", "1993-03-01"):
+    antes = sup_vieja[sup_vieja.fecha_vigencia < fecha_norma].iloc[-1]
+    despues = sup_vieja[sup_vieja.fecha_vigencia >= fecha_norma].iloc[0]
+    salto = despues.precio_moneda_original * 1000 / antes.precio_moneda_original
+    i0 = ipc.set_index("fecha").indice[antes.fecha_vigencia.to_period("M").to_timestamp()]
+    i1 = ipc.set_index("fecha").indice[despues.fecha_vigencia.to_period("M").to_timestamp()]
+    ok(antes.moneda_original != despues.moneda_original and 1 <= salto <= i1 / i0,
+       f"Moneda {fecha_norma}: {antes.fecha_vigencia:%d/%m/%Y} {antes.precio_moneda_original:g} → "
+       f"{despues.fecha_vigencia:%d/%m/%Y} {despues.precio_moneda_original:g} (×1000: {salto:.3f}; IPC {i1 / i0:.3f})")
+
+ruta_n = os.path.join(RAIZ, "web", "public", "data", "nafta.json")
+if not os.path.exists(ruta_n):
+    ok(False, "falta web/public/data/nafta.json (correr scripts/exportar_web.py)")
+else:
+    N = json.load(open(ruta_n, encoding="utf-8"))
+    fn = pd.DataFrame(N["series"])
+    fn["fecha"] = pd.to_datetime(fn.mes + "-01")
+    # Otro camino para el promedio mensual: intervalos de vigencia recortados a cada mes (sin serie diaria).
+    cad = [c["producto"] for c in N["meta"]["cadena_productos"]]
+    v = (pvp[pvp.producto_original.isin(cad)].dropna(subset=["precio_pesos_uy"])
+         .groupby("fecha_vigencia").precio_pesos_uy.first().sort_index())
+    ini = list(v.index)
+    fin = ini[1:] + [pd.Timestamp("2100-01-01")]
+    rec = []
+    for m in fn.fecha:
+        m1 = m + pd.offsets.MonthBegin(1)
+        tot = sum((min(f_, m1) - max(i_, m)).days * p for i_, f_, p in zip(ini, fin, v.values) if i_ < m1 and f_ > m)
+        rec.append(tot / (m1 - m).days)
+    fn["rec"] = rec
+    ok((fn.precio_nominal / fn.rec - 1).abs().max() < 1e-8, f"Nafta web: precio mensual = recálculo por intervalos ({len(fn)} meses)")
+    ipcs = ipc.set_index("fecha").indice
+    u = fn.fecha.max()
+    real = fn.rec * ipcs[u] / ipcs[fn.fecha].values
+    ok((fn.precio_real / real - 1).abs().max() < 1e-8, f"Nafta web: precio real en pesos de {u:%Y-%m} = recálculo")
+    smn_m = pd.merge_asof(fn[["fecha"]], smn.rename(columns={"fecha_vigencia": "fecha"}), on="fecha")
+    lit = (smn_m.importe_pesos_uy / fn.rec).where(fn.mes >= N["cifras"]["smn_desde"])
+    ok(((fn.litros_smn - lit).abs() / lit).max() < 1e-8 and fn.litros_smn[fn.mes < N["cifras"]["smn_desde"]].isna().all(),
+       "Nafta web: litros por salario mínimo = recálculo (y vacío antes de 2010)")
+    fn["real"], fn["lit"], fn["anio"] = real, lit, fn.fecha.dt.year
+    fn["poder"] = fn.merge(ims, on="fecha", how="left").ims_nominal.values / fn.rec
+    ven = fn[fn.fecha > u - pd.DateOffset(months=12)]
+    for anio, c in N["cifras"]["comparaciones"].items():
+        a = fn[fn.anio == int(anio)]
+        for col, clave in (("real", "precio_real_var_pct"), ("lit", "litros_smn_var_pct"), ("poder", "poder_compra_ims_var_pct")):
+            x = (ven[col].mean() / a[col].mean() - 1) * 100
+            ok(abs(x - c[clave]) < 1e-8, f"Nafta web: {clave} vs {anio} = {c[clave]:.4f} (recalculado {x:.4f})")
+    # Dos fuentes: promedio mensual de ANCAP vs precio medio de la nafta en el IPC, todos los meses
+    # (dic-2010 a oct-2022 directo; después, proyectado con el índice base 2022).
+    n10 = p10[p10.codigo == "07221010"].set_index("fecha").precio_medio.dropna()
+    n22 = p22[p22.codigo == "07222001"].set_index("fecha").indice
+    proy = n10.iloc[-1] * n22 / n22[n10.index[-1]]
+    ref = pd.concat([n10, proy[proy.index > n10.index[-1]]])
+    dif = (fn.set_index("fecha").rec.reindex(ref.index) / ref - 1).abs() * 100
+    ok(dif.notna().all() and dif.max() < 0.5,
+       f"Nafta: ANCAP vs precio medio del IPC en {len(dif)} meses ({ref.index[0]:%Y-%m} a {ref.index[-1]:%Y-%m}), dif. máx. {dif.max():.2f} %")
+    ok(N["cifras"]["precio_vigente"]["precio"] == v.iloc[-1], f"Nafta web: precio vigente = último de ANCAP ({v.iloc[-1]})")
+
 print()
 if FALLAS:
     print(f"FALLARON {len(FALLAS)} chequeos.")
