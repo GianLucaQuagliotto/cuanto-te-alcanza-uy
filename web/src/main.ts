@@ -9,6 +9,8 @@ import "./estilos.css";
 import { FIRMA_AUTOR, NOMBRE_PAGINA } from "./config";
 import { dia, indice, mes, mesLargo, pct, pctSigno, pesos, sig, subio } from "./formato";
 import { graficoSalario } from "./grafico_salario";
+import { capituloNafta } from "./nafta";
+import { tablaYCsv, type Columna } from "./tabla";
 import type { DatosSalario, Fila } from "./tipos";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -71,8 +73,7 @@ async function iniciar() {
     `salarios ÷ IPC. Se muestran tal como los publica el INE.`;
 
   // ---- tabla y CSV
-  type Col = [string, (f: Fila) => string, (f: Fila) => string | number];
-  const cols: Col[] = [
+  const cols: Columna<Fila>[] = [
     ["Mes", (f) => mes(f.mes), (f) => f.mes],
     ["Salario real INE (jul-2008 = 100)", (f) => indice(f.salario_real), (f) => f.salario_real],
     ["Salario mínimo ($ del mes)", (f) => (f.smn_nominal == null ? "—" : sig(f.smn_nominal)), (f) => f.smn_nominal ?? ""],
@@ -81,18 +82,7 @@ async function iniciar() {
     ["IPC (oct-2022 = 100)", (f) => sig(f.ipc), (f) => f.ipc],
     ["Nota", (f) => (f.nota ? "Marcado [sin verificar]" : ""), (f) => f.nota ?? ""],
   ];
-  const filas = [...series].reverse();
-  $("tabla-salario").innerHTML = `<table><thead><tr>${cols.map((k) => `<th scope="col">${k[0]}</th>`).join("")}</tr></thead>
-    <tbody>${filas.map((f) => `<tr>${cols.map((k) => `<td>${k[1](f)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
-  $("btn-csv").addEventListener("click", () => {
-    const esc = (x: unknown) => (/[",\n]/.test(String(x)) ? `"${String(x).replace(/"/g, '""')}"` : String(x));
-    const csv = [cols.map((k) => esc(k[0])).join(","), ...series.map((f) => cols.map((k) => esc(k[2](f))).join(","))].join("\n");
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
-    a.download = "salario_real_uruguay.csv";
-    a.click();
-    URL.revokeObjectURL(a.href);
-  });
+  tablaYCsv(series, cols, $("tabla-salario"), $("btn-csv"), "salario_real_uruguay.csv");
 
   // ---- límites (fechas y meses salen de los datos)
   $("limite-smn").innerHTML =
@@ -121,6 +111,12 @@ async function iniciar() {
     <td class="chico">${f.archivo}</td><td class="chico">${dia(f.consultado)}</td></tr>`).join("");
 
   $("pie-autor").textContent = `${NOMBRE_PAGINA} · ${FIRMA_AUTOR}`;
+
+  // ---- capítulo 02 (después de la tabla de fuentes: le agrega sus filas)
+  await capituloNafta(ANIO_REF, ANIO_REF_2).catch((e) => {
+    console.error(e);
+    $("nafta-titulo").textContent = "No se pudieron cargar los datos de la nafta.";
+  });
 }
 
 iniciar().catch((e) => {

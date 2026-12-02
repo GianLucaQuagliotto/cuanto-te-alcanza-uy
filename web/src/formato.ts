@@ -12,6 +12,8 @@ export const pct = (v: number, dec = 1) => `${nf(dec, dec).format(Math.abs(v))} 
 export const pctSigno = (v: number, dec = 1) => `${v >= 0 ? "+" : "−"}${pct(v, dec)}`;
 export const indice = (v: number) => nf(1, 1).format(v);
 export const pesos = (v: number) => `$${nf(0, 0).format(v)}`;
+/** Precios por litro: 87.01 -> "$87,01" */
+export const pesosLitro = (v: number) => `$${nf(2, 2).format(v)}`;
 export const sig = (v: number) =>
   new Intl.NumberFormat("es-UY", { maximumSignificantDigits: 6 }).format(v);
 

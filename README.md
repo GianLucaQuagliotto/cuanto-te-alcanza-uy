@@ -2,14 +2,14 @@
 
 Página web interactiva que compara la evolución de salarios y precios en Uruguay (nafta, alquiler, canasta) usando únicamente datos oficiales (INE, ANCAP, URSEA, entre otros).
 
-**Estado:** en desarrollo. Fuentes verificadas, datos limpios y auditados, y primera página con el capítulo de salario real (1/12/2026; 71 chequeos automáticos pasan). Siguiente paso: publicar en Vercel y sumar el capítulo de nafta. *[Este README se actualiza al cerrar cada fase.]*
+**Estado:** en desarrollo. Fuentes verificadas, datos limpios y auditados, y página con dos capítulos: salario real y nafta, con calculadora (1/12/2026; 84 chequeos automáticos pasan). Siguiente paso: publicar en Vercel y sumar el capítulo de alquiler y vivienda. *[Este README se actualiza al cerrar cada fase.]*
 
 ## Cómo reproducir
 0. Instalar dependencias (Python 3.11): `pip install -r requirements.txt`.
 1. Descargar las bases: doble clic en `1_DESCARGAR_TODO.bat` (o `python scripts/descargar_datos.py`).
 2. Limpiar: `python scripts/limpiar_datos.py` → genera las 13 tablas de `10_datos_limpios/` (descritas en `10_datos_limpios/DICCIONARIO.md`).
 3. Chequear: `python scripts/chequeos.py` (valores oficiales publicados, relectura independiente de los originales y coherencia entre fuentes; termina con error si algo no cierra).
-4. Exportar a la web: `python scripts/exportar_web.py` → `web/public/data/salario_real.json` (después volver a correr `chequeos.py`: también controla estos datos).
+4. Exportar a la web: `python scripts/exportar_web.py` → `web/public/data/salario_real.json` y `nafta.json` (después volver a correr `chequeos.py`: también controla estos datos).
 5. Web (Node 24): `cd web && npm install && npm run dev` y abrir http://localhost:5173. Versión final: `npm run build` (genera `web/dist/`).
 
 Publicación (Vercel): importar el repo, *Root Directory* = `web`; Vercel detecta Vite y usa `npm run build` / `dist`. Los JSON de `web/public/data/` van en el repo porque Vercel no corre Python. El nombre de la página y la firma se cambian en `web/src/config.ts`.

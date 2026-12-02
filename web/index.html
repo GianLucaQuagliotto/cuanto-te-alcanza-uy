@@ -15,7 +15,7 @@
         <nav aria-label="Capítulos">
           <ol class="nav__caps">
             <li><a href="#salario"><span class="num">01</span> Salario real</a></li>
-            <li><span class="pronto" title="En preparación"><span class="num">02</span> Nafta</span></li>
+            <li><a href="#nafta"><span class="num">02</span> Nafta</a></li>
             <li><span class="pronto" title="En preparación"><span class="num">03</span> Alquiler y vivienda</span></li>
             <li><span class="pronto" title="En preparación"><span class="num">04</span> Canasta</span></li>
             <li><a href="#limites"><span class="num">05</span> Límites</a></li>
@@ -32,9 +32,9 @@
           <p class="volanta" id="portada-volanta"></p>
           <h1 class="portada__titulo">¿Rendía más la plata antes que ahora?</h1>
           <p class="portada__bajada">
-            Salarios y precios en Uruguay, medidos solo con datos oficiales. Esta primera entrega compara
-            lo que subieron los sueldos con lo que subieron los precios. Nafta, alquiler y canasta del súper,
-            en preparación.
+            Salarios y precios en Uruguay, medidos solo con datos oficiales. Compara lo que subieron los sueldos
+            con lo que subieron los precios y con lo que cuesta la nafta. Alquiler y canasta del súper, en
+            preparación.
           </p>
           <dl class="cifras" id="cifras-portada"></dl>
           <p class="fuente" id="portada-fuente"></p>
@@ -101,8 +101,82 @@
         </div>
       </section>
 
+      <!-- 02 Nafta -->
+      <section id="nafta" class="capitulo capitulo--suave" aria-labelledby="nafta-titulo">
+        <div class="ancho">
+          <p class="capitulo__num"><span>02</span> Nafta</p>
+          <h2 id="nafta-titulo" class="titular"></h2>
+          <p class="bajada" id="nafta-bajada"></p>
+
+          <figure class="grafico" id="graf-nafta">
+            <div class="controles">
+              <label class="control">
+                <span>Qué mirar</span>
+                <select id="sel-metrica">
+                  <option value="precio_real" selected>Precio real del litro</option>
+                  <option value="litros_smn">Litros por salario mínimo</option>
+                  <option value="poder">Poder de compra del salario medio</option>
+                </select>
+              </label>
+              <div class="control control--tiempo">
+                <button type="button" id="btn-play-nafta" class="boton" aria-pressed="false">
+                  <span aria-hidden="true" class="boton__icono">▶</span> <span class="boton__texto">Reproducir</span>
+                </button>
+                <label class="tiempo">
+                  <span class="sr">Año hasta el que se dibuja</span>
+                  <input type="range" id="rango-nafta" />
+                  <output id="salida-nafta" for="rango-nafta"></output>
+                </label>
+              </div>
+            </div>
+            <div class="lienzo" id="lienzo-nafta"></div>
+            <figcaption>
+              <p class="leyenda-nota" id="nafta-nota-grafico"></p>
+              <p class="fuente" id="nafta-fuente"></p>
+              <div class="acciones">
+                <details class="tabla-datos">
+                  <summary>Ver datos en tabla</summary>
+                  <div class="tabla-datos__caja" id="tabla-nafta" tabindex="0" role="region" aria-label="Datos mensuales de la nafta"></div>
+                </details>
+                <button type="button" class="boton boton--sec" id="btn-csv-nafta">Descargar CSV</button>
+              </div>
+            </figcaption>
+          </figure>
+
+          <form class="calc" id="calc-nafta" aria-labelledby="calc-titulo" onsubmit="return false">
+            <h3 id="calc-titulo" class="calc__titulo">¿Cuánta nafta te compra tu sueldo?</h3>
+            <div class="calc__campos">
+              <label class="control">
+                <span>Sueldo líquido por mes ($)</span>
+                <input type="number" id="calc-sueldo" min="1" step="1" inputmode="numeric" aria-describedby="calc-sueldo-ayuda" />
+                <small id="calc-sueldo-ayuda"></small>
+              </label>
+              <label class="control">
+                <span>Horas de trabajo por mes</span>
+                <input type="number" id="calc-horas" min="1" step="1" inputmode="numeric" />
+              </label>
+              <label class="control">
+                <span>Litros del tanque</span>
+                <input type="number" id="calc-tanque" min="1" step="1" inputmode="numeric" />
+              </label>
+              <label class="control">
+                <span>Comparar con el año</span>
+                <select id="calc-anio"></select>
+              </label>
+            </div>
+            <output class="calc__resultado" id="calc-resultado" for="calc-sueldo calc-horas calc-tanque calc-anio" aria-live="polite"></output>
+            <p class="fuente" id="calc-supuestos"></p>
+          </form>
+
+          <div class="texto">
+            <p id="nafta-texto-productos"></p>
+            <p id="nafta-texto-moneda"></p>
+          </div>
+        </div>
+      </section>
+
       <!-- 05 Límites -->
-      <section id="limites" class="capitulo capitulo--suave" aria-labelledby="limites-titulo">
+      <section id="limites" class="capitulo" aria-labelledby="limites-titulo">
         <div class="ancho">
           <p class="capitulo__num"><span>05</span> Límites de este análisis</p>
           <h2 id="limites-titulo" class="titular">Lo que estos datos no dicen</h2>
@@ -124,6 +198,7 @@
             <li id="limite-smn"></li>
             <li id="limite-smn-desde"></li>
             <li id="limite-marcados"></li>
+            <li id="limite-nafta"></li>
             <li>
               <strong>Describir no es explicar.</strong> Los gráficos muestran cómo cambiaron salarios y precios,
               no por qué cambiaron.
@@ -133,12 +208,13 @@
       </section>
 
       <!-- Metodología -->
-      <section id="metodologia" class="capitulo" aria-labelledby="metodologia-titulo">
+      <section id="metodologia" class="capitulo capitulo--suave" aria-labelledby="metodologia-titulo">
         <div class="ancho">
           <p class="capitulo__num">Metodología y fuentes</p>
           <h2 id="metodologia-titulo" class="titular">De dónde sale cada número</h2>
           <div class="texto">
             <p id="metodo-calculos"></p>
+            <p id="metodo-nafta"></p>
           </div>
           <div class="tabla-fuentes" role="region" aria-label="Fuentes" tabindex="0">
             <table>
@@ -155,7 +231,7 @@
     <footer class="pie">
       <div class="ancho pie__in">
         <p class="pie__autor" id="pie-autor"></p>
-        <p class="fuente">Datos oficiales del Instituto Nacional de Estadística (INE). Elaboración propia.</p>
+        <p class="fuente">Datos oficiales del Instituto Nacional de Estadística (INE) y de ANCAP. Elaboración propia.</p>
       </div>
     </footer>
 
