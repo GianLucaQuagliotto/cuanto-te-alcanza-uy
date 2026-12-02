@@ -80,7 +80,8 @@ export async function capituloNafta(anioRef: string, anioRef2: string) {
   inTanque.value = String(cifras.tanque_litros_supuesto);
   selAnio.replaceChildren(...cifras.anios_base.map((a) => new Option(String(a), String(a), String(a) === anioRef, String(a) === anioRef)));
   $("calc-sueldo-ayuda").textContent =
-    `Por defecto, el salario mínimo nacional: ${pesos(cifras.smn_vigente.importe)} desde ${mesLargo(cifras.smn_vigente.desde)}.`;
+    `Viene cargado el salario mínimo nacional (${pesos(cifras.smn_vigente.importe)} desde ${mesLargo(cifras.smn_vigente.desde)}, el monto ` +
+    `mensual que fija el decreto). Podés poner tu sueldo líquido: así el resultado queda sobre lo que efectivamente cobrás.`;
   $("calc-supuestos").textContent =
     `Precio: ${pesosLitro(pv.precio)} el litro de nafta súper («${pv.producto}»), vigente desde el ${dia(pv.desde)} según ANCAP. ` +
     `Las horas por mes (${cifras.horas_mes_supuesto}, unas ${entero((cifras.horas_mes_supuesto * 12) / 52)} por semana) y el tanque (${cifras.tanque_litros_supuesto} litros) son supuestos: cambialos.`;

@@ -149,7 +149,7 @@
             <h3 id="calc-titulo" class="calc__titulo">¿Cuánta nafta te compra tu sueldo?</h3>
             <div class="calc__campos">
               <label class="control">
-                <span>Sueldo líquido por mes ($)</span>
+                <span>Tu sueldo mensual ($)</span>
                 <input type="number" id="calc-sueldo" min="1" step="1" inputmode="numeric" aria-describedby="calc-sueldo-ayuda" />
                 <small id="calc-sueldo-ayuda"></small>
               </label>
@@ -288,6 +288,16 @@
                   <option value="pesos">Pesos de cada mes</option>
                 </select>
               </label>
+              <div class="control control--tiempo">
+                <button type="button" id="btn-play-cba" class="boton" aria-pressed="false">
+                  <span aria-hidden="true" class="boton__icono">▶</span> <span class="boton__texto">Reproducir</span>
+                </button>
+                <label class="tiempo">
+                  <span class="sr">Año hasta el que se dibuja</span>
+                  <input type="range" id="rango-cba" />
+                  <output id="salida-cba" for="rango-cba"></output>
+                </label>
+              </div>
             </div>
             <div class="lienzo" id="lienzo-cba"></div>
             <figcaption>
@@ -308,7 +318,7 @@
             <h3 id="calc-canasta-titulo" class="calc__titulo">¿Cuánto de tu sueldo se lleva la canasta básica de alimentos?</h3>
             <div class="calc__campos">
               <label class="control">
-                <span>Sueldo líquido por mes ($)</span>
+                <span>Tu sueldo mensual ($)</span>
                 <input type="number" id="calcc-sueldo" min="1" step="1" inputmode="numeric" aria-describedby="calcc-sueldo-ayuda" />
                 <small id="calcc-sueldo-ayuda"></small>
               </label>

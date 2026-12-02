@@ -7,7 +7,7 @@ const nf = (min: number, max: number) =>
   new Intl.NumberFormat("es-UY", { minimumFractionDigits: min, maximumFractionDigits: max });
 
 /** 30.369... -> "30,4 %" (sin signo) */
-export const pct = (v: number, dec = 1) => `${nf(dec, dec).format(Math.abs(v))} %`;
+export const pct = (v: number, dec = 1) => `${nf(dec, dec).format(Math.abs(v))} %`; // espacio que no corta: "27,5 %" no se parte
 /** 30.369... -> "+30,4 %" / "−6,6 %" */
 export const pctSigno = (v: number, dec = 1) => `${v >= 0 ? "+" : "−"}${pct(v, dec)}`;
 export const indice = (v: number) => nf(1, 1).format(v);

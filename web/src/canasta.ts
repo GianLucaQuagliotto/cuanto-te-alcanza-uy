@@ -33,7 +33,7 @@ export async function capituloCanasta() {
     `Las horas son una estimación con un supuesto: ${H} horas de trabajo por mes (unas ${entero((H * 12) / 52)} por semana). ` +
     `Es la Canasta Básica Alimentaria del INE, el valor de la línea de indigencia: los alimentos que cubren ${entero(doc.kcal_dia)} ` +
     `kilocalorías por día, según lo que consume un grupo de hogares de referencia. En ${mesLargo(c.ultimo_mes)} equivale al ` +
-    `${pct(m.pct_smn, 0)} de un salario mínimo (${pesos(c.smn)}); en el Interior cuesta ${pesos(i.cba)}, el ${pct(i.pct_smn, 0)}. ` +
+    `${pct(m.pct_smn)} de un salario mínimo (${pesos(c.smn)}); en el Interior cuesta ${pesos(i.cba)}, el ${pct(i.pct_smn)}. ` +
     `En los últimos 12 meses (${ventanaCba}) la canasta de Montevideo fue en promedio el ${pct(m.pct_smn_reciente)} de un salario mínimo, ` +
     `contra el ${pct(m.pct_smn_base)} en el promedio de ${c.anio_base}. Según el IPC, en los últimos 12 meses (${ventanaIpc}) el salario ` +
     `promedio compró ${pct(p1.poder_compra_var_pct)} ${masMenos(p1.poder_compra_var_pct)} alimentos que en el promedio de ${A1}.`;
@@ -55,7 +55,10 @@ export async function capituloCanasta() {
     extraTooltip: (ms) => `<p class="tt-chico">Salario mínimo: ${pesos(filas.find((f) => f.mes === ms)!.smn)}</p>`,
   });
   const selCba = $<HTMLSelectElement>("sel-cba");
-  const gCba = graficoLineas({ lienzo: $("lienzo-cba"), tooltip: $("tooltip") }, configCba(selCba.value));
+  const gCba = graficoLineas({
+    lienzo: $("lienzo-cba"), tooltip: $("tooltip"), rango: $<HTMLInputElement>("rango-cba"),
+    salidaAnio: $<HTMLOutputElement>("salida-cba"), btnPlay: $<HTMLButtonElement>("btn-play-cba"),
+  }, configCba(selCba.value));
   const notaCba = (vista: string) =>
     `Valor por persona de la Canasta Básica Alimentaria (metodología 2017 del INE). Incluye comidas fuera del hogar ` +
     `(${pct(doc.fuera_del_hogar.Montevideo)} del valor en Montevideo) y bebidas alcohólicas (${pct(doc.alcohol.Montevideo)}), ` +
@@ -91,7 +94,9 @@ export async function capituloCanasta() {
   inSueldo.value = String(Math.round(c.smn));
   inPersonas.value = "1";
   inHoras.value = String(H);
-  $("calcc-sueldo-ayuda").textContent = `Viene cargado el salario mínimo (${pesos(c.smn)}).`;
+  $("calcc-sueldo-ayuda").textContent =
+    `Viene cargado el salario mínimo nacional (${pesos(c.smn)}, el monto mensual que fija el decreto). Podés poner tu sueldo ` +
+    `líquido: así el resultado queda sobre lo que efectivamente cobrás.`;
   function calcular() {
     const sueldo = +inSueldo.value, n = Math.round(+inPersonas.value), horas = +inHoras.value;
     const k = selRegion.value as "mvd" | "int";
@@ -102,7 +107,7 @@ export async function capituloCanasta() {
     const canasta = n * c[k].cba;
     const parte = (canasta / sueldo) * 100;
     $("calcc-resultado").innerHTML = `
-      <p class="calc__grande"><strong>${pct(parte, 0)}</strong> de tu sueldo</p>
+      <p class="calc__grande"><strong>${pct(parte)}</strong> de tu sueldo</p>
       <p>La canasta básica de alimentos (INE) de ${n === 1 ? "una persona" : `un hogar de ${n} personas`} en ${REGION[k]} costó
         <strong>${pesos(canasta)}</strong> en ${mesLargo(c.ultimo_mes)}: ${entero(canasta / (sueldo / horas))} horas de tu trabajo.</p>
       <p>${parte <= 100 ? `Tu sueldo cubre ${unDec(sueldo / canasta)} veces esa canasta.` : `Tu sueldo no alcanza a cubrir esa canasta.`}</p>
