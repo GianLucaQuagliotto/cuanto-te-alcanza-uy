@@ -196,6 +196,9 @@ def main():
                        "Índice Medio de Salarios, general, sin deflactar (base julio 2008 = 100)"),
                 fuente(log, "IMS_nota_metodologica_base2008.pdf", "INE",
                        "IMS: nota metodológica del cambio de base (julio 2008)"),
+                {"organismo": "IMPO", "titulo": "Decreto 319/025: salario mínimo nacional desde el 1/1/2026 y desde el 1/7/2026",
+                 "archivo": "texto de la norma", "url": "https://www.impo.com.uy/bases/decretos/319-2025",
+                 "consultado": "2026-12-02"},
             ],
         },
         "cifras": cifras,
@@ -362,6 +365,7 @@ def nafta():
         "meta": {
             "generado": dt.date.today().isoformat(),
             "pesos_de": ultimo.strftime("%Y-%m"),
+            "ipc_base_actual": IPC_BASE,   # desde la base 2022 el INE no publica precio medio: el contraste usa el índice
             "cadena_productos": [
                 {"producto": nombre, "desde": vig[vig.producto_original == nombre].index.min().strftime("%Y-%m-%d"),
                  "hasta": vig[vig.producto_original == nombre].index.max().strftime("%Y-%m-%d")}
@@ -369,10 +373,15 @@ def nafta():
             "cambios_moneda": [
                 {"fecha": "1975-07-01", "de": "pesos", "a": "nuevo peso (N$)", "equivalencia": 1000,
                  "norma": "Decreto-Ley 14.316 (16/12/1974), art. 1",
-                 "url": "https://www.impo.com.uy/bases/decretos-ley/14316-1974/1", "consultado": "2026-12-01"},
+                 "url": "https://www.impo.com.uy/bases/decretos-ley/14316-1974/1",
+                 "normas": [{"texto": "Decreto-Ley 14.316 (16/12/1974), art. 1",
+                             "url": "https://www.impo.com.uy/bases/decretos-ley/14316-1974/1"}], "consultado": "2026-12-01"},
                 {"fecha": "1993-03-01", "de": "nuevos pesos", "a": "peso uruguayo ($)", "equivalencia": 1000,
                  "norma": "Ley 16.226 (29/10/1991), art. 498 y Decreto 636/992, art. 1",
-                 "url": "https://www.impo.com.uy/bases/decretos/636-1992/1", "consultado": "2026-12-01"},
+                 "url": "https://www.impo.com.uy/bases/decretos/636-1992/1",
+                 "normas": [{"texto": "Ley 16.226 (29/10/1991), art. 498", "url": "https://www.impo.com.uy/bases/leyes/16226-1991/498"},
+                            {"texto": "Decreto 636/992, art. 1", "url": "https://www.impo.com.uy/bases/decretos/636-1992/1"}],
+                 "consultado": "2026-12-01"},
             ],
             "fuentes": [
                 fuente(log, "ANCAP_historico_precios_venta_al_publico_1974-2026.html", "ANCAP",
@@ -431,6 +440,10 @@ BOLETINES_ALQ = [              # boletines técnicos del INE usados para verific
     ("2026-07", "abierta", "2026/IAI%20Alquileres%20Julio%202026.html"),
 ]
 URL_BOLETIN = "https://www5.ine.gub.uy/documents/Estad%C3%ADsticasecon%C3%B3micas/HTML/IAI/Alquileres/"
+BOLETINES_CONSULTADO = "2026-12-02"   # última vez que se abrieron los 5 boletines (responden y coinciden)
+# Nota web del INE que la página cita en Metodología (cuenta también las viviendas colectivas; control en chequeos.py).
+NOTA_DESOCUPADAS = {"titulo": "Censo 2023: Viviendas desocupadas",
+                    "url": "https://www.gub.uy/instituto-nacional-estadistica/comunicacion/noticias/censo-2023-viviendas-desocupadas"}
 
 
 def _simplificar(pts, tol):
@@ -622,9 +635,9 @@ def alquiler():
             "generado": dt.date.today().isoformat(),
             "fuentes": [
                 fuente(log, "IPC_por_producto_Pais_2011-2022_base2010.xls", "INE",
-                       "IPC por producto, base diciembre 2010 (alquiler de vivienda principal)"),
+                       "IPC por producto, base diciembre 2010 (alquiler de vivienda principal; nafta, para el contraste con ANCAP)"),
                 fuente(log, "IPC_por_producto_Pais_desde2022-11_base2022.xlsx", "INE",
-                       "IPC por producto, base octubre 2022 (alquileres)"),
+                       "IPC por producto, base octubre 2022 (alquileres; nafta, para el contraste con ANCAP)"),
                 fuente(log, "Alquileres_vigentes_precio_promedio_por_departamento_2019-2026_serie_cerrada.xlsx", "INE",
                        "Alquileres vigentes: precio promedio por departamento (serie cerrada)"),
                 fuente(log, "Alquileres_vigentes_cantidad_por_departamento_2019-2026_serie_cerrada.xlsx", "INE",
@@ -637,12 +650,16 @@ def alquiler():
                        "Límites departamentales (escala 1:50.000, datos del 21/06/2019)"),
                 fuente(log, "Censo2023_viviendas_por_area_y_tenencia.xlsx", "INE",
                        "Censo 2023: hogares particulares por tenencia de la vivienda (tabulado, control del total)"),
+                fuente(log, "Censo2023_poblacion_superficie_densidad_por_departamento.xlsx", "INE",
+                       "Censo 2023: población y superficie por departamento (control del área del mapa)"),
                 *[{"organismo": "INE", "archivo": o["archivo"], "url": o["url_fuente"], "consultado": o["fecha_descarga"],
                    "titulo": f"Censo 2023: microdatos de {'personas' if 'personas' in o['archivo'] else 'viviendas'} "
                              f"(catálogo ANDA; solo se publican agregados por departamento)"}
                   for o in json.load(open(os.path.join(LIMPIOS, "censo_microdatos_origen.json"), encoding="utf-8"))],
             ],
-            "boletines": [{"mes": m, "serie": s, "url": URL_BOLETIN + p} for m, s, p in BOLETINES_ALQ],
+            "boletines": [{"mes": m, "serie": s, "url": URL_BOLETIN + p, "consultado": BOLETINES_CONSULTADO}
+                          for m, s, p in BOLETINES_ALQ],
+            "nota_desocupadas": NOTA_DESOCUPADAS,
             "geo": {"tolerancia_grados": GEO_TOLERANCIA, "decimales": GEO_DECIMALES,
                     "dif_area_max_pct": dif_area},
             "ipc_base_actual": IPC_BASE,       # mes del cambio de canasta del IPC (y del rubro alquiler)
@@ -770,6 +787,8 @@ def canasta():
                        "Líneas de pobreza e indigencia per cápita, Montevideo e Interior, metodología 2017"),
                 fuente(log, "IPC_por_division_Pais_desde2010_base2022.xlsx", "INE",
                        "IPC por división, base octubre 2022 (Alimentos y bebidas no alcohólicas)"),
+                fuente(log, "INE_pobreza_metodologia_2017.pdf", "INE",
+                       "Líneas de pobreza, metodología 2017 (requerimiento calórico y ponderadores de la canasta)"),
             ],
             "metodologia_url": URL_MET_POBREZA,
             "ipc_base_actual": IPC_BASE,

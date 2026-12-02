@@ -35,9 +35,10 @@ export interface FilaNafta {
 
 export interface DatosNafta {
   meta: {
-    generado: string; pesos_de: string; fuentes: Fuente[];
+    generado: string; pesos_de: string; ipc_base_actual: string; fuentes: Fuente[];
     cadena_productos: { producto: string; desde: string; hasta: string }[];
-    cambios_moneda: { fecha: string; de: string; a: string; equivalencia: number; norma: string; url: string; consultado: string }[];
+    cambios_moneda: { fecha: string; de: string; a: string; equivalencia: number; norma: string; url: string;
+      normas: { texto: string; url: string }[]; consultado: string }[];
   };
   cifras: {
     ultimo_mes: string;
@@ -128,7 +129,8 @@ export interface CensoDepto {
 }
 export interface DatosAlquiler {
   meta: {
-    generado: string; fuentes: Fuente[]; boletines: { mes: string; serie: string; url: string }[];
+    generado: string; fuentes: Fuente[]; boletines: { mes: string; serie: string; url: string; consultado: string }[];
+    nota_desocupadas: { titulo: string; url: string };
     geo: { tolerancia_grados: number; decimales: number; dif_area_max_pct: number }; ipc_base_actual: string;
   };
   cifras: {

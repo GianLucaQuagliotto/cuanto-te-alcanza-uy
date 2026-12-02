@@ -1,7 +1,7 @@
 // Capítulo 02 — Nafta: textos (todas las cifras salen de nafta.json), gráfico, calculadora,
 // tabla/CSV, límites y fuentes.
 import { mean } from "d3-array";
-import { dia, mes, mesLargo, nombreMes, pct, pesos, pesosLitro, sig } from "./formato";
+import { dia, menosDe, mes, mesLargo, nombreMes, pct, pesos, pesosLitro, sig } from "./formato";
 import { graficoNafta } from "./grafico_nafta";
 import { tablaYCsv, type Columna } from "./tabla";
 import type { DatosNafta, FilaNafta } from "./tipos";
@@ -10,6 +10,9 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const entero = (v: number) => new Intl.NumberFormat("es-UY", { maximumFractionDigits: 0 }).format(v);
 const uno = (v: number) => new Intl.NumberFormat("es-UY", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(v);
 const masMenos = (v: number) => (v >= 0 ? "más" : "menos");
+/** Cada norma de un cambio de moneda con su propio enlace a IMPO: «<a>Ley …</a> y <a>Decreto …</a>». */
+const enlacesNorma = (m: { normas: { texto: string; url: string }[] }) =>
+  m.normas.map((n) => `<a href="${n.url}" rel="noopener">${n.texto}</a>`).join(" y ");
 
 export async function capituloNafta(anioRef: string, anioRef2: string) {
   const datos: DatosNafta = await (await fetch(`${import.meta.env.BASE_URL}data/nafta.json`)).json();
@@ -44,7 +47,7 @@ export async function capituloNafta(anioRef: string, anioRef2: string) {
   $("nafta-saltos").textContent =
     `Por qué la línea salta una vez por año: entre ${mes(aj.desde)} y ${mes(aj.hasta)}, los salarios en pesos subieron en promedio ` +
     `${pct(aj.ims_var_media_meses_ajuste[0])} en ${nombreMes(aj.meses_ajuste[0])} y ${pct(aj.ims_var_media_meses_ajuste[1])} en ` +
-    `${nombreMes(aj.meses_ajuste[1])}, y como máximo ${pct(aj.ims_var_media_otros_max)} en los demás meses. El precio de la nafta, en cambio, ` +
+    `${nombreMes(aj.meses_ajuste[1])}, y ${menosDe(aj.ims_var_media_otros_max)} en los demás meses. El precio de la nafta, en cambio, ` +
     `cambia en fechas irregulares: no se movió en el ${pct(aj.nafta_meses_sin_cambio_pct, 0)} de los meses y bajó en el ` +
     `${pct(aj.nafta_meses_baja_pct, 0)}. Cada cambio de precio también mueve la línea.`;
   const selMetrica = $<HTMLSelectElement>("sel-metrica");
@@ -52,8 +55,9 @@ export async function capituloNafta(anioRef: string, anioRef2: string) {
   selMetrica.addEventListener("change", verSaltos);
   verSaltos();
   $("nafta-rotulo").textContent =
-    `Serie de una sola fuente (ANCAP). Desde ${mes(cifras.contraste_ipc.desde)} el precio coincide con el que releva el INE ` +
-    `para el IPC; antes no hay con qué contrastarlo (ver «Límites»).`;
+    `Serie de una sola fuente (ANCAP). Desde ${mes(cifras.contraste_ipc.desde)} el precio coincide con el del IPC del INE ` +
+    `(precio medio publicado hasta ${mes(meta.ipc_base_actual)}; después, proyectado con el índice de la nafta); antes no hay con qué ` +
+    `contrastarlo (ver «Límites»).`;
 
   // ---- cambios de producto y de moneda (desde los datos)
   const cad = meta.cadena_productos;
@@ -66,9 +70,9 @@ export async function capituloNafta(anioRef: string, anioRef2: string) {
   const cm = meta.cambios_moneda;
   $("nafta-texto-moneda").innerHTML =
     `<strong>Tres monedas.</strong> ANCAP publica cada precio en la moneda de su época. El ${dia(cm[0].fecha)} empezó el ` +
-    `${cm[0].a}, equivalente a ${entero(cm[0].equivalencia)} ${cm[0].de} (<a href="${cm[0].url}" rel="noopener">${cm[0].norma}</a>), y el ` +
+    `${cm[0].a}, equivalente a ${entero(cm[0].equivalencia)} ${cm[0].de} (${enlacesNorma(cm[0])}), y el ` +
     `${dia(cm[1].fecha)} el ${cm[1].a}, equivalente a ${entero(cm[1].equivalencia)} ${cm[1].de} ` +
-    `(<a href="${cm[1].url}" rel="noopener">${cm[1].norma}</a>). Antes de comparar, todos los precios se pasan a pesos uruguayos.`;
+    `(${enlacesNorma(cm[1])}). Antes de comparar, todos los precios se pasan a pesos uruguayos.`;
 
   // ---- calculadora
   const inSueldo = $<HTMLInputElement>("calc-sueldo");
@@ -102,12 +106,11 @@ export async function capituloNafta(anioRef: string, anioRef2: string) {
     const horasTanque = (tanque * pv.precio) / (sueldo / horas);
     // Estimación: el sueldo se mueve como el salario real promedio; la nafta, como su precio real.
     const litrosAnio = litros * (poderAnio(anio) / poderReciente);
-    const dif = (litros / litrosAnio - 1) * 100;
     $("calc-resultado").innerHTML = `
       <p class="calc__grande"><strong>${entero(litros)}</strong> litros por mes</p>
+      <p>Con el precio vigente desde el ${dia(pv.desde)} (${pesosLitro(pv.precio)}).</p>
       <p>Llenar un tanque de ${entero(tanque)} litros lleva <strong>${uno(horasTanque)} horas</strong> de trabajo.</p>
-      <p>En ${anio}, un sueldo equivalente compraba unos <strong>${entero(litrosAnio)} litros</strong>: hoy rinde
-        ${pct(dif, 0)} ${masMenos(dif)} en nafta.</p>
+      <p>En ${anio}, un sueldo equivalente compraba unos <strong>${entero(litrosAnio)} litros</strong>.</p>
       <p class="calc__nota">Estimación propia: supone que tu sueldo varió igual que el salario real promedio del INE.
         Compara el salario real promedio ÷ el precio real promedio de ${anio} con los de los últimos 12 meses (${ventana}).</p>`;
   }
@@ -127,12 +130,13 @@ export async function capituloNafta(anioRef: string, anioRef2: string) {
   // ---- límites, metodología y fuentes
   $("limite-nafta").innerHTML =
     `<strong>Nafta: precio publicado por ANCAP.</strong> Es el precio de venta al público de la lista histórica de ANCAP, ` +
-    `que según la nota de ANCAP incluye los impuestos correspondientes. El promedio de cada mes coincide con el precio medio que releva el INE para el IPC ` +
+    `cuya nota dice que «los precios actuales incluyen los impuestos correspondientes». El promedio de cada mes coincide con el precio medio ` +
+    `de la nafta en el IPC del INE (publicado hasta ${mes(meta.ipc_base_actual)}; después, proyectado con el índice de la nafta de la base 2022) ` +
     `en los ${cifras.contraste_ipc.meses} meses con dato (${mes(cifras.contraste_ipc.desde)} a ${mes(cifras.contraste_ipc.hasta)}), ` +
     `con una diferencia máxima de ${uno(cifras.contraste_ipc.dif_max_pct)} %. Antes de ${cifras.contraste_ipc.desde.slice(0, 4)} ` +
     `no hay una segunda fuente oficial para contrastar la lista de ANCAP: si faltara algún cambio de precio, no se vería. ` +
-    `El caso más llamativo: entre el ${dia(cifras.precio_fijo_mas_largo.desde)} y el ${dia(cifras.precio_fijo_mas_largo.hasta)} ` +
-    `(${entero(cifras.precio_fijo_mas_largo.dias)} días) la lista no registra cambios en ningún combustible. Puede ser un período sin ajustes ` +
+    `Antes de ${cifras.contraste_ipc.desde.slice(0, 4)}, el tramo más largo sin cambios es el que va del ${dia(cifras.precio_fijo_mas_largo.desde)} al ${dia(cifras.precio_fijo_mas_largo.hasta)} ` +
+    `(${entero(cifras.precio_fijo_mas_largo.dias)} días): la lista no registra cambios en ningún combustible. Puede ser un período sin ajustes ` +
     `o un cambio que falta en la lista; no se pudo comprobar [sin verificar]. Por eso el gráfico arranca en ` +
     `${cifras.contraste_ipc.desde.slice(0, 4)} y la serie completa se rotula como de una sola fuente.`;
   $("metodo-nafta").innerHTML =
@@ -149,6 +153,6 @@ export async function capituloNafta(anioRef: string, anioRef2: string) {
     <tr><td>${f.organismo}</td><td><a href="${encodeURI(f.url)}" rel="noopener">${f.titulo}</a></td>
     <td class="chico">${f.archivo}</td><td class="chico">${dia(f.consultado)}</td></tr>`).join("") +
     meta.cambios_moneda.map((m) => `
-    <tr><td>IMPO</td><td><a href="${m.url}" rel="noopener">${m.norma}: ${m.a} = ${entero(m.equivalencia)} ${m.de}</a></td>
+    <tr><td>IMPO</td><td>${enlacesNorma(m)}: ${m.a} = ${entero(m.equivalencia)} ${m.de}</td>
     <td class="chico">texto de la norma</td><td class="chico">${dia(m.consultado)}</td></tr>`).join(""));
 }

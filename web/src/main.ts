@@ -83,7 +83,7 @@ async function iniciar() {
   const cols: Columna<Fila>[] = [
     ["Mes", (f) => mes(f.mes), (f) => f.mes],
     ["Salario real (jul-2008 = 100)", (f) => indice(f.salario_real), (f) => f.salario_real],
-    ["Salario mínimo ($ del mes)", (f) => (f.smn_nominal == null ? "—" : sig(f.smn_nominal)), (f) => f.smn_nominal ?? ""],
+    ["Salario mínimo ($ del mes)", (f) => (f.smn_nominal == null ? "—" : pesos(f.smn_nominal)), (f) => f.smn_nominal ?? ""],
     [`Salario mínimo real ($ de ${mes(meta.pesos_de)})`, (f) => (f.smn_real == null ? "—" : pesos(f.smn_real)), (f) => f.smn_real ?? ""],
     ["IMS nominal (jul-2008 = 100)", (f) => sig(f.ims_nominal), (f) => f.ims_nominal],
     ["IPC (oct-2022 = 100)", (f) => sig(f.ipc), (f) => f.ipc],

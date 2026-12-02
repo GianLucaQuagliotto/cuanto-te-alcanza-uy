@@ -735,6 +735,43 @@ else:
        and D_["alcohol"] == {"Montevideo": CUADRO_41[-2][2], "Interior": CUADRO_41[-2][3]} and D_["kcal_dia"] == 2217,
        "Canasta web: ponderadores citados (comidas fuera del hogar, alcohol) y 2.217 kcal = metodología 2017")
 
+# ---- Afirmaciones de texto con cifra, agregadas tras la auditoría 7c (2/12/2026)
+print("\nAfirmaciones de texto (auditoría 7c)")
+_j = lambda n: json.load(open(ruta("web", "public", "data", n), encoding="utf-8"))
+if all(os.path.exists(ruta("web", "public", "data", n)) for n in ("nafta.json", "alquiler.json", "canasta.json")):
+    N7, A7, C7 = _j("nafta.json"), _j("alquiler.json"), _j("canasta.json")
+    cota = lambda v, d=1: math.floor(abs(v) * 10 ** d + 1) / 10 ** d      # misma regla que menosDe() en formato.ts
+    oms = [x["cifras"]["ajustes"]["ims_var_media_otros_max"] for x in (N7,)] + \
+          [x["cifras"]["ipc"]["ajustes"]["ims_var_media_otros_max"] for x in (A7, C7)]
+    ok(len(set(oms)) == 1 and oms[0] < cota(oms[0]) == 0.5,
+       f"«menos de 0,5 %» en los demás meses (notas de saltos de los caps. 02-04): máximo real {oms[0]:.4f} %")
+    da = A7["meta"]["geo"]["dif_area_max_pct"]
+    ok(da < cota(da, 0) == 3, f"Mapa: «difiere menos de 3 %» de la superficie del Censo (máximo {da:.2f} %)")
+    # Nota web del INE «Censo 2023: Viviendas desocupadas» (consultada el 2/12/2026): cuenta también las colectivas,
+    # así que sus porcentajes deben ser mayores que los de la página (solo particulares) en todos los que publica.
+    NOTA_INE = {"Montevideo": 9.6, "Maldonado": 45.2, "Rocha": 42.1, "Lavalleja": 28.4, "Treinta y Tres": 26.7,
+                "Colonia": 24.0, "Salto": 13.9, "Paysandú": 16.2}
+    pag = {d["departamento"]: d["pct_desocupadas"] for d in A7["departamentos"]}
+    ok(A7["meta"]["nota_desocupadas"]["titulo"] == "Censo 2023: Viviendas desocupadas" and all(NOTA_INE[k] > pag[k] for k in NOTA_INE),
+       "Metodología: la nota del INE da % de desocupadas mayores que la página en los 8 departamentos que publica "
+       f"(dif. {min(NOTA_INE[k] - pag[k] for k in NOTA_INE):.1f} a {max(NOTA_INE[k] - pag[k] for k in NOTA_INE):.1f} puntos)")
+    P7 = pd.DataFrame(A7["panel"])
+    subas = {s: (g.sort_values("mes").precio.diff().dropna() > 0) for s, g in P7.groupby("serie")}
+    ok(all(v.mean() >= 0.95 for v in subas.values()),
+       "Panel: «el alquiler promedio sube casi todos los meses» (" +
+       "; ".join(f"{s}: sube en {int(v.sum())} de {len(v)}" for s, v in subas.items()) + ")")
+    I7 = pd.DataFrame(A7["ipc"]); I7["a"] = I7.mes.str[:4].astype(int)
+    anual = I7[I7.a.between(2011, 2025)].groupby("a").alquiler_real.mean()
+    pico = A7["cifras"]["ipc"]["anio_pico_alquiler_real"]
+    vent = I7[(I7.mes >= "2025-11") & (I7.mes <= "2026-10")].alquiler_real.mean()
+    ok(anual.idxmax() == pico and (anual[anual.index > pico] < anual[pico]).all() and vent < anual[pico],
+       f"Alquiler real: máximo en {pico} y «desde entonces por debajo de ese máximo» (todos los años siguientes y los últimos 12 meses)")
+    cn = N7["cifras"]
+    ok(cn["contraste_ipc"]["desde"] < N7["meta"]["ipc_base_actual"] < cn["contraste_ipc"]["hasta"]
+       and cn["precio_fijo_mas_largo"]["hasta"][:7] < cn["contraste_ipc"]["desde"],
+       f"Nafta: el contraste con el IPC cruza la base {N7['meta']['ipc_base_actual']} (precio medio publicado antes, proyectado después) "
+       f"y el tramo sin cambios citado ({cn['precio_fijo_mas_largo']['dias']} días) es anterior a {cn['contraste_ipc']['desde'][:4]}")
+
 print()
 if FALLAS:
     print(f"FALLARON {len(FALLAS)} chequeos.")

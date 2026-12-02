@@ -2,7 +2,7 @@
 // Dos fuentes del INE que no se mezclan: la Canasta Básica Alimentaria (CBA, pesos, metodología 2017, desde
 // 2016) y el IPC de "Alimentos y bebidas no alcohólicas" (índice, desde dic-2010).
 import { mean } from "d3-array";
-import { dia, indice, mes, mesLargo, nombreMes, pct, pctSigno, pesos } from "./formato";
+import { dia, indice, menosDe, mes, mesLargo, nombreMes, pct, pctSigno, pesos } from "./formato";
 import { graficoLineas, type ConfigLineas } from "./grafico_lineas";
 import { tablaYCsv, type Columna } from "./tabla";
 import type { DatosCanasta, FilaCba } from "./tipos";
@@ -70,7 +70,7 @@ export async function capituloCanasta() {
   $("cba-texto").textContent =
     `Descontada la inflación, en los últimos 12 meses (${ventanaCba}) la canasta de Montevideo costó ${pct(m.cba_real_var_pct)} ` +
     `${masMenos(m.cba_real_var_pct)} que en el promedio de ${c.anio_base} (Interior: ${pctSigno(i.cba_real_var_pct)}, mismos períodos): los ` +
-    `alimentos básicos se encarecieron más que el resto de los precios. Aun así pesan menos en el salario mínimo, porque este subió más. ` +
+    `alimentos básicos se encarecieron más que el resto de los precios. Aun así pesan menos en el salario mínimo, que en el mismo período subió más que la canasta. ` +
     `Entre ${mesLargo(c.mes_12_antes)} y ${mesLargo(c.ultimo_mes)} la canasta de Montevideo subió ${pct(m.var12_pct)} en pesos, y el IPC ` +
     `general ${pct(c.ipc_var12_pct)}.`;
   $("cba-fuente").textContent =
@@ -155,17 +155,16 @@ export async function capituloCanasta() {
   $("alim-saltos").textContent =
     `Por qué el poder de compra salta una vez por año: entre ${mes(aj.desde)} y ${mes(aj.hasta)}, los salarios en pesos subieron en promedio ` +
     `${pct(aj.ims_var_media_meses_ajuste[0])} en ${nombreMes(aj.meses_ajuste[0])} y ${pct(aj.ims_var_media_meses_ajuste[1])} en ` +
-    `${nombreMes(aj.meses_ajuste[1])}, y como máximo ${pct(aj.ims_var_media_otros_max)} en los demás meses, mientras los precios de la comida ` +
+    `${nombreMes(aj.meses_ajuste[1])}, y ${menosDe(aj.ims_var_media_otros_max)} en los demás meses, mientras los precios de la comida ` +
     `subieron en promedio ${pct(aj.alimentos_var_media)} por mes.`;
   $("alim-texto").textContent =
     `En los últimos 12 meses (${ventanaIpc}), descontada la inflación, los alimentos costaron ${pct(p1.alimentos_real_var_pct)} ` +
     `${masMenos(p1.alimentos_real_var_pct)} que en el promedio de ${A1}, y el salario real fue ${pct(p1.salario_real_var_pct)} ` +
-    `${p1.salario_real_var_pct >= 0 ? "más alto" : "más bajo"}: el salario les ganó a los alimentos. En los mismos 12 meses, frente al promedio ` +
+    `${p1.salario_real_var_pct >= 0 ? "más alto" : "más bajo"}: el salario real subió más que el precio real de los alimentos. En los mismos 12 meses, frente al promedio ` +
     `de ${A2}, los alimentos estuvieron ${pct(p2.alimentos_real_var_pct)} ${p2.alimentos_real_var_pct >= 0 ? "más caros" : "más baratos"} ` +
-    `y el salario promedio compró ${pct(p2.poder_compra_var_pct)} ${masMenos(p2.poder_compra_var_pct)} alimentos. Entre los años completos, ` +
-    `los alimentos estuvieron más baratos en ${ci.anio_min_alimentos_real} y más caros en ${ci.anio_pico_alimentos_real} (siempre frente al resto de los precios).`;
+    `y el salario promedio compró ${pct(p2.poder_compra_var_pct)} ${masMenos(p2.poder_compra_var_pct)} alimentos.`;
   $("alim-fuente").textContent =
-    `Fuente: INE, IPC por división (base octubre 2022), IPC general e Índice Medio de Salarios (consultado el ${consultado}). ` +
+    `Fuente: INE, IPC por división (base octubre 2022), IPC general e Índice Medio de Salarios (consultado el ${dia(meta.fuentes[1].consultado)}). ` +
     `Comida real y poder de compra: elaboración propia.`;
 
   // ---- límites, metodología y fuentes
@@ -177,7 +176,7 @@ export async function capituloCanasta() {
     `del Sistema de Información de Precios al Consumidor (MEF) no se usan: no forman una canasta y su histórico pesa varios gigabytes.`;
   $("metodo-canasta").innerHTML =
     `<strong>Canasta básica:</strong> serie oficial del INE, sin cambios (valores de mayo 2017 actualizados cada mes con índices de clase del ` +
-    `IPC; <a href="${encodeURI(meta.metodologia_url)}" rel="noopener">metodología 2017</a>). Se contrastó con los valores publicados en el ` +
+    `IPC; <a href="${meta.metodologia_url}" rel="noopener">metodología 2017</a>). Se contrastó con los valores publicados en el ` +
     `informe de pobreza del INE y con una reconstrucción propia con esos índices, que es aproximada (no coincide exactamente). <strong>Canasta en salarios mínimos:</strong> canasta del mes ÷ salario ` +
     `mínimo vigente ese mes; comparaciones: ${ci.definicion_periodos}, con ${c.anio_base} como primer año completo. <strong>Comida real:</strong> ` +
     `IPC de alimentos ÷ IPC general. <strong>Poder de compra en comida:</strong> salario real ÷ comida real, con ${A1} como primer año completo del índice.`;

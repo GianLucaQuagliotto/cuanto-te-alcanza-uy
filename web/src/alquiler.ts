@@ -3,7 +3,7 @@
 // precios) y el panel de alquileres vigentes del INE (pesos), con sus series cerrada y abierta
 // dibujadas por separado: no se empalman ni se comparan entre sí.
 import { mean } from "d3-array";
-import { dia, indice, mes, mesLargo, nombreMes, pct, pctSigno, pesos } from "./formato";
+import { dia, indice, menosDe, mes, mesLargo, nombreMes, pct, pctSigno, pesos } from "./formato";
 import { graficoLineas, type ConfigLineas } from "./grafico_lineas";
 import { mapaDepartamentos, type MetricaMapa } from "./mapa";
 import { tablaYCsv, type Columna } from "./tabla";
@@ -75,10 +75,10 @@ export async function capituloAlquiler() {
   $("alq-ipc-saltos").textContent =
     `Por qué la línea salta una vez por año: entre ${mes(aj.desde)} y ${mes(aj.hasta)}, los salarios en pesos subieron en promedio ` +
     `${pct(aj.ims_var_media_meses_ajuste[0])} en ${nombreMes(aj.meses_ajuste[0])} y ${pct(aj.ims_var_media_meses_ajuste[1])} en ` +
-    `${nombreMes(aj.meses_ajuste[1])}, y como máximo ${pct(aj.ims_var_media_otros_max)} en los demás meses, mientras el índice de alquiler ` +
+    `${nombreMes(aj.meses_ajuste[1])}, y ${menosDe(aj.ims_var_media_otros_max)} en los demás meses, mientras el índice de alquiler ` +
     `subió en promedio ${pct(aj.alquiler_var_media)} por mes. Por eso el salario gana terreno de golpe en los meses de ajuste y lo va perdiendo de a poco hasta el siguiente.`;
   $("alq-ipc-texto").textContent =
-    `El alquiler real llegó a su máximo en ${ci.anio_pico_alquiler_real} y después bajó. Frente a ${A2}, en los últimos 12 meses los alquileres ` +
+    `El alquiler real llegó a su máximo en ${ci.anio_pico_alquiler_real} y desde entonces está por debajo de ese máximo. Frente a ${A2}, en los últimos 12 meses los alquileres ` +
     `costaron ${pct(c2.alquiler_real_var_pct)} ${masMenos(c2.alquiler_real_var_pct)} descontada la inflación y el salario promedio paga ` +
     `${pct(c2.poder_compra_var_pct)} ${masMenos(c2.poder_compra_var_pct)} alquiler.`;
   $("alq-ipc-fuente").textContent =
@@ -121,7 +121,7 @@ export async function capituloAlquiler() {
     const nota = $("alq-panel-nota");
     nota.hidden = selPanel.value !== "smn";
     nota.textContent = `El sube y baja de cada año no es estacionalidad del alquiler. El porcentaje cae de golpe cuando se ajusta el ` +
-      `salario mínimo (${cuando}) y entre un ajuste y el siguiente vuelve a subir de a poco, porque los alquileres suben mes a mes ` +
+      `salario mínimo (${cuando}) y entre un ajuste y el siguiente vuelve a subir de a poco, porque el alquiler promedio sube casi todos los meses ` +
       `y el salario mínimo queda fijo.`;
   };
   notaPanel();
@@ -227,7 +227,7 @@ export async function capituloAlquiler() {
   $("limite-alquiler").innerHTML =
     `<strong>Alquiler: no es todo el mercado.</strong> El panel del INE sale de registros de garantías de alquiler, no de todos los ` +
     `contratos: según el INE, ${p.cobertura.cerrada} en la serie cerrada y ${p.cobertura.abierta} en la nueva. Son contratos <em>vigentes</em>, ` +
-    `firmados en distintos años, así que su promedio va por detrás de lo que se pide hoy por un alquiler nuevo. Las dos series no se ` +
+    `firmados en distintos años: el promedio no mide el precio de los contratos nuevos. Las dos series no se ` +
     `unen. Los departamentos con menos de ${entero(p.umbral_pocos_contratos)} contratos tienen promedios menos estables y se marcan en el mapa. El índice de alquiler del IPC mide cuánto cambian ` +
     `los precios, no su nivel; en ${mesLargo(meta.ipc_base_actual)} el INE cambió la canasta y la definición del rubro, y la serie se encadena ` +
     `con el mismo método que usa el INE para el IPC general.` +
@@ -249,17 +249,20 @@ export async function capituloAlquiler() {
     `índice. <strong>Alquiler en salarios mínimos:</strong> precio promedio del mes ÷ salario mínimo vigente ese mes. Los totales del ` +
     `panel se contrastaron con los boletines técnicos del INE (${meta.boletines.map((b) => `<a href="${b.url}" rel="noopener">${mes(b.mes)}</a>`).join(", ")}). ` +
     `<strong>Mapa:</strong> los límites de la IDE vienen como contornos; se cerraron como polígonos y se simplificaron para la web. ` +
-    `El área de cada uno difiere como máximo ${pct(meta.geo.dif_area_max_pct)} de la superficie que publica el Censo 2023. ` +
+    `El área de cada uno difiere ${menosDe(meta.geo.dif_area_max_pct, 0)} de la superficie que publica el Censo 2023. ` +
     `<strong>Censo 2023 por departamento:</strong> microdatos del INE (catálogo ANDA, con sus términos de uso). Tenencia: un registro por ` +
     `hogar particular (la persona de referencia), según la pregunta «Con respecto a esta vivienda, ¿este hogar es…?», sumando el ponderador ` +
     `del INE; «propietario» incluye a quienes todavía la están pagando. Viviendas: viviendas particulares por condición de ocupación, sin ` +
-    `ponderar; solo las particulares (la nota del INE sobre viviendas desocupadas suma también las colectivas, como hoteles y ` +
-    `hospitales, por eso sus porcentajes son algo mayores). El total del país coincide con lo que publica el INE (${entero(cz.hogares)} hogares; ${entero(cz.viviendas)} viviendas ` +
+    `ponderar; solo las particulares (la nota del INE <a href="${meta.nota_desocupadas.url}" rel="noopener">«${meta.nota_desocupadas.titulo}»</a> ` +
+    `cuenta todas las viviendas, también las colectivas, como hoteles y hospitales; por eso sus porcentajes son algo mayores). El total del país coincide con lo que publica el INE (${entero(cz.hogares)} hogares; ${entero(cz.viviendas)} viviendas ` +
     `particulares, ${entero(desocPais)} desocupadas), recalculado por dos programas distintos. Los microdatos no se publican: solo estos ` +
     `totales por departamento.`;
   const tbody = $("tabla-fuentes");
   const ya = new Set([...tbody.querySelectorAll("td.chico:nth-child(3)")].map((td) => td.textContent));
   tbody.insertAdjacentHTML("beforeend", meta.fuentes.filter((f) => !ya.has(f.archivo)).map((f) => `
     <tr><td>${f.organismo}</td><td><a href="${encodeURI(f.url)}" rel="noopener">${f.titulo}</a></td>
-    <td class="chico">${f.archivo}</td><td class="chico">${dia(f.consultado)}</td></tr>`).join(""));
+    <td class="chico">${f.archivo}</td><td class="chico">${dia(f.consultado)}</td></tr>`).join("") + `
+    <tr><td>INE</td><td>Alquileres vigentes con garantía: boletines técnicos (${meta.boletines.map((b) =>
+      `<a href="${b.url}" rel="noopener">${mes(b.mes)}</a>`).join(", ")}), control de los totales del panel</td>
+    <td class="chico">boletín técnico (HTML)</td><td class="chico">${dia(meta.boletines[0].consultado)}</td></tr>`);
 }
