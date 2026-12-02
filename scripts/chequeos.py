@@ -256,6 +256,44 @@ ok((pob.poblacion / pob.area_km2 - pob.densidad_hab_km2).abs().max() < 1e-6, "Ce
 # PPI
 ok((ppi.nota.fillna("") != "").sum() == 2, "PPI URSEA: 2 filas con fecha_vigencia repetida, marcadas")
 
+# ================================================================ D) datos de la web
+# Recalcula las cifras de web/public/data/salario_real.json por otro camino
+# (merge_asof y fechas como texto) y controla que la página no tenga cifras escritas a mano.
+print("\nD) Datos de la web")
+import json
+ruta_json = os.path.join(RAIZ, "web", "public", "data", "salario_real.json")
+if not os.path.exists(ruta_json):
+    ok(False, "falta web/public/data/salario_real.json (correr scripts/exportar_web.py)")
+else:
+    W = json.load(open(ruta_json, encoding="utf-8"))
+    sr = ims[["fecha", "salario_real", "ims_nominal"]].merge(ipc[["fecha", "indice"]], on="fecha")
+    sr = pd.merge_asof(sr.sort_values("fecha"), smn.rename(columns={"fecha_vigencia": "fecha"}).sort_values("fecha"),
+                       on="fecha", direction="backward")
+    u = sr.fecha.max()
+    sr["smn_r"] = sr.importe_pesos_uy * sr.indice[sr.fecha == u].iloc[0] / sr.indice
+    sr["anio"] = sr.fecha.dt.year
+    ven = sr[sr.fecha > u - pd.DateOffset(months=12)]
+    ok(len(ven) == 12 and W["cifras"]["ventana_reciente"]["desde"] == ven.fecha.min().strftime("%Y-%m"),
+       f"Web: ventana de 12 meses {W['cifras']['ventana_reciente']}")
+    for anio, c in W["cifras"]["comparaciones"].items():
+        a = sr[sr.anio == int(anio)]
+        for col, clave in (("salario_real", "salario_real_var_pct"), ("smn_r", "smn_real_var_pct"),
+                           ("ims_nominal", "ims_nominal_var_pct"), ("indice", "ipc_var_pct")):
+            v = (ven[col].mean() / a[col].mean() - 1) * 100
+            ok(abs(v - c[clave]) < 1e-9, f"Web: {clave} vs {anio} = {c[clave]:.4f} (recalculado {v:.4f})")
+    filas = pd.DataFrame(W["series"])
+    ok(len(filas) == len(sr) and (filas.salario_real - sr.salario_real.values).abs().max() < 1e-6,
+       f"Web: serie de salario real idéntica a la tabla limpia ({len(filas)} meses)")
+    d = (filas.smn_real - sr.smn_r.values).abs() / sr.smn_r.values
+    ok(d.max() < 1e-8, "Web: salario mínimo real mensual coincide con el recálculo")
+    ok(W["cifras"]["smn_vigente"]["importe"] == smn.importe_pesos_uy.iloc[-1], "Web: salario mínimo vigente = último ajuste publicado")
+    # La página no debe tener cifras escritas a mano. Se permiten los números de capítulo (01-05)
+    # y el 100 de la definición de índice ("año base = 100"), que no es un dato.
+    html = open(os.path.join(RAIZ, "web", "index.html"), encoding="utf-8").read()
+    texto = re.sub(r"<[^>]+>", " ", re.sub(r"<span class=\"num\">0\d</span>|<span>0\d</span>", "", html))
+    texto = re.sub(r"\b100\b", "", texto)
+    ok(not re.search(r"\d", texto), "Web: index.html sin cifras escritas a mano")
+
 print()
 if FALLAS:
     print(f"FALLARON {len(FALLAS)} chequeos.")
