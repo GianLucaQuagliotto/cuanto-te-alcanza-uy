@@ -85,7 +85,8 @@ export function graficoLineas(el: Elementos, inicial: ConfigLineas) {
       usadas.push(ty);
       const t = gEtq.append("text").attr("class", `etq-serie ${s.clase}`).attr("x", ancho - mg.r + 10).attr("y", ty);
       t.append("tspan").attr("class", "etq-valor").text(cfg.fmt(ult.v));
-      t.append("tspan").attr("x", ancho - mg.r + 10).attr("dy", "1.3em").text(`${s.nombre} · ${mes(ult.mes)}`);
+      // En pantallas angostas el margen no alcanza para el mes: va solo el nombre (el mes está en el tooltip).
+      t.append("tspan").attr("x", ancho - mg.r + 10).attr("dy", "1.3em").text(angosto ? s.nombre : `${s.nombre} · ${mes(ult.mes)}`);
       if (x(fecha(ult.mes)) < ancho - mg.r - 4) {
         gEtq.append("line").attr("class", "linea-foco").attr("x1", x(fecha(ult.mes))).attr("x2", ancho - mg.r + 6)
           .attr("y1", y(ult.v)).attr("y2", ty - 4);

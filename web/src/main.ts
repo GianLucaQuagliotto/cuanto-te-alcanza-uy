@@ -10,6 +10,7 @@ import { FIRMA_AUTOR, NOMBRE_PAGINA } from "./config";
 import { dia, indice, mes, mesLargo, pct, pctSigno, pesos, sig, subio } from "./formato";
 import { graficoSalario } from "./grafico_salario";
 import { capituloAlquiler } from "./alquiler";
+import { capituloCanasta } from "./canasta";
 import { capituloNafta } from "./nafta";
 import { tablaYCsv, type Columna } from "./tabla";
 import type { DatosSalario, Fila } from "./tipos";
@@ -121,6 +122,10 @@ async function iniciar() {
   await capituloAlquiler().catch((e) => {
     console.error(e);
     $("alquiler-titulo").textContent = "No se pudieron cargar los datos del alquiler.";
+  });
+  await capituloCanasta().catch((e) => {
+    console.error(e);
+    $("canasta-titulo").textContent = "No se pudieron cargar los datos de la canasta.";
   });
 }
 

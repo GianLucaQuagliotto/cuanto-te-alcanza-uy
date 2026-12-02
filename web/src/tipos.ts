@@ -140,3 +140,51 @@ export interface DatosAlquiler {
   panel: FilaPanel[];
   departamentos: DeptoAlquiler[];
 }
+
+// ---- Capítulo 04: canasta (canasta.json)
+export interface FilaAlimentosIpc {
+  mes: string;
+  ipc_alimentos: number; // IPC división 01 "Alimentos y bebidas no alcohólicas", base oct-2022 = 100
+  ipc: number;
+  ims_nominal: number;
+  alimentos_real: number; // ipc_alimentos ÷ ipc (la web lo lleva a año base = 100)
+  salario_real: number;
+  nota?: string;
+}
+export interface FilaCba {
+  mes: string;
+  mvd: number; // CBA per cápita Montevideo, $ del mes (metodología 2017)
+  int: number; // CBA per cápita Interior
+  smn: number; // salario mínimo vigente ese mes
+}
+export interface RegionCba {
+  cba: number; pct_smn: number; horas_smn: number; var12_pct: number;
+  pct_smn_reciente: number; pct_smn_base: number; cba_real_var_pct: number;
+}
+export interface DatosCanasta {
+  meta: { generado: string; fuentes: Fuente[]; metodologia_url: string; ipc_base_actual: string };
+  cifras: {
+    ipc: {
+      ultimo_mes: string;
+      ventana_reciente: { desde: string; hasta: string };
+      comparaciones: Record<string, { alimentos_real_var_pct: number; salario_real_var_pct: number; poder_compra_var_pct: number }>;
+      anio_pico_alimentos_real: number; anio_min_alimentos_real: number;
+      ajustes: { desde: string; hasta: string; meses_ajuste: number[]; ims_var_media_meses_ajuste: number[];
+        ims_var_media_otros_max: number; alimentos_var_media: number };
+      definicion_periodos: string;
+    };
+    cba: {
+      ultimo_mes: string; mes_12_antes: string; anio_base: number; desde: string;
+      ventana_reciente: { desde: string; hasta: string };
+      smn: number; horas_mes_supuesto: number; ipc_var12_pct: number;
+      mvd: RegionCba; int: RegionCba;
+    };
+    doc: {
+      fuera_del_hogar: { Montevideo: number; Interior: number };
+      alcohol: { Montevideo: number; Interior: number };
+      kcal_dia: number; productos_lista: number; valor_mayo_2017: { Montevideo: number; Interior: number };
+    };
+  };
+  ipc: FilaAlimentosIpc[];
+  cba: FilaCba[];
+}
