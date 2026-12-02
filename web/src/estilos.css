@@ -66,17 +66,22 @@ a { color: var(--azul); text-underline-offset: 3px; }
 
 /* ---------- navegación fija */
 .nav { position: sticky; top: 0; z-index: 20; background: var(--marino); color: var(--blanco); }
+/* Barra de progreso de lectura: 3 px pegados al borde inferior de la barra fija, sin transición. */
+.progreso { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--celeste-claro); pointer-events: none; }
+.progreso__barra { height: 100%; background: var(--azul); transform: scaleX(0); transform-origin: left center; will-change: transform; }
 .nav__in {
   max-width: var(--ancho); margin: 0 auto; padding: 0 var(--gutter);
-  height: var(--nav-alto); display: flex; align-items: center; gap: 32px;
+  height: var(--nav-alto); display: flex; align-items: center; gap: 24px;
 }
 .nav__marca { color: var(--blanco); text-decoration: none; font: 600 17px/1 var(--sans); white-space: nowrap; }
 .nav nav { overflow-x: auto; scrollbar-width: none; min-width: 0; }
-.nav__caps { list-style: none; margin: 0; padding: 0; display: flex; gap: 22px; font-size: 14px; white-space: nowrap; }
-.nav__caps a { color: var(--blanco); text-decoration: none; }
+.nav__caps { list-style: none; margin: 0; padding: 0; display: flex; gap: 10px; font-size: 14px; white-space: nowrap; }
+.nav__caps a { color: var(--blanco); text-decoration: none; display: inline-block; padding: 4px; }
 .nav__caps a:hover { color: var(--celeste-claro); text-decoration: underline; }
 .nav__caps .num { font-size: 12px; font-weight: 600; color: var(--celeste); margin-right: 4px; }
 .nav__caps .pronto { color: var(--celeste); cursor: default; }
+/* Foco claro (el azul no se ve sobre el marino) y por dentro del enlace, para que el scroll de la barra no lo recorte. */
+.nav a:focus-visible { outline-color: var(--celeste); outline-offset: -2px; }
 
 /* ---------- portada */
 .portada { padding: clamp(32px, 5vw, 64px) 0 var(--esp-capitulo); border-bottom: 1px solid var(--celeste-claro); }
@@ -245,13 +250,57 @@ thead th { position: sticky; top: 0; background: var(--fondo-suave); font-weight
 .tt-chico { font-size: var(--fs-eje); color: var(--texto-2); }
 
 /* ---------- metodología y pie */
+.metodo-sub { font: 600 var(--fs-subtitulo)/1.25 var(--serif); color: var(--marino); margin: var(--esp-6) 0 var(--esp-2); }
+.formula { font-family: var(--mono); font-size: var(--fs-nota); color: var(--marino); background: var(--celeste-claro); padding: 1px 6px; border-radius: 2px; }
+.texto .tabla-fuentes { margin-top: var(--esp-3); }
+
+/* ---------- Sobre mí */
+.autor { border-top: 1px solid var(--celeste-claro); }
+.autor__in { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--esp-6); align-items: start; }
+.autor__marco {
+  width: 160px; height: 160px; border-radius: 50%; border: 1px solid var(--azul); padding: 4px;
+  background: var(--blanco); box-shadow: 0 0 0 6px var(--fondo-suave);
+}
+.autor__recorte { width: 100%; height: 100%; border-radius: 50%; overflow: hidden; }
+.autor__foto { width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; }
+.icono { width: 18px; height: 18px; flex-shrink: 0; }
+.pildora, .contacto { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; }
+.autor__nombre { font: 600 var(--fs-titular)/1.15 var(--serif); color: var(--marino); margin: 0; letter-spacing: -0.01em; }
+.autor__sub { font-size: var(--fs-bajada); color: var(--texto-2); margin: var(--esp-2) 0 var(--esp-4); }
+.autor__bio { font-size: var(--fs-texto); line-height: 1.6; max-width: 68ch; margin: 0 0 var(--esp-5); }
+.autor__contacto { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-3); }
+.autor__contacto-txt { font: 600 var(--fs-nota) var(--sans); color: var(--marino); }
+.autor__botones { display: flex; flex-wrap: wrap; gap: var(--esp-2); list-style: none; margin: 0; padding: 0; }
+.contacto {
+  font: 500 var(--fs-nota) var(--sans); color: var(--marino); background: var(--blanco); text-decoration: none;
+  border: 1px solid var(--celeste-claro); border-radius: 999px; padding: 7px 16px 7px 12px; gap: 8px;
+}
+.contacto:hover, .contacto:focus-visible { border-color: var(--azul); }
+.contacto:hover span { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 760px) {
+  .autor__in { grid-template-columns: minmax(0, 1fr); gap: var(--esp-4); }
+  .autor__marco { width: 120px; height: 120px; }
+}
+
+/* ---------- pie */
 .tabla-fuentes { margin-top: var(--esp-5); overflow-x: auto; }
 .tabla-fuentes td, .tabla-fuentes th { text-align: left; white-space: normal; vertical-align: top; }
 .tabla-fuentes td.chico { font-size: var(--fs-etiqueta); color: var(--texto-2); word-break: break-all; }
 .pie { background: var(--marino); color: var(--blanco); padding: var(--esp-6) 0; }
-.pie__in { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--esp-3); }
+.pie__in { display: flex; flex-direction: column; gap: var(--esp-3); }
+.pie__botones { display: flex; flex-wrap: wrap; gap: var(--esp-2); list-style: none; margin: 0; padding: 0; }
+.pie a.pildora {
+  color: var(--blanco); text-decoration: none; font: 500 var(--fs-nota) var(--sans);
+  border: 1px solid var(--celeste); border-radius: 999px; padding: 6px 14px 6px 12px;
+}
+.pie a.pildora:hover { background: var(--blanco); color: var(--marino); border-color: var(--blanco); }
 .pie__autor { font: 600 var(--fs-texto) var(--sans); margin: 0; }
-.pie .fuente { color: var(--celeste-claro); margin: 0; }
+.pie__fuentes { font-size: var(--fs-nota); color: var(--celeste-claro); margin: 0; line-height: 1.6; }
+.pie__codigo { margin: 0; font-size: var(--fs-nota); }
+.pie__codigo a { display: inline-flex; align-items: center; gap: 6px; }
+.pie a { color: var(--blanco); text-decoration: underline; text-underline-offset: 3px; }
+.pie a:hover { color: var(--celeste-claro); }
+.pie a:focus-visible { outline-color: var(--celeste); }
 
 /* ---------- celular */
 @media (max-width: 960px) {

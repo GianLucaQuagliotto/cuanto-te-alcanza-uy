@@ -6,7 +6,8 @@ import "@fontsource/ibm-plex-sans/600.css";
 import "@fontsource/ibm-plex-mono/400.css";
 import "./estilos.css";
 
-import { FIRMA_AUTOR, NOMBRE_PAGINA } from "./config";
+import { AUTOR, FUENTES_PIE, REPO_PUBLICO } from "./config";
+import { iconoEmail, iconoGithub, iconoLinkedin, logoGithub, logoGmail, logoLinkedin } from "./iconos";
 import { dia, indice, mes, mesLargo, pct, pctSigno, pesos, sig, subio } from "./formato";
 import { graficoSalario } from "./grafico_salario";
 import { capituloAlquiler } from "./alquiler";
@@ -118,7 +119,6 @@ async function iniciar() {
     <tr><td>${f.organismo}</td><td><a href="${encodeURI(f.url)}" rel="noopener">${f.titulo}</a></td>
     <td class="chico">${f.archivo}</td><td class="chico">${dia(f.consultado)}</td></tr>`).join("");
 
-  $("pie-autor").textContent = `${NOMBRE_PAGINA} · ${FIRMA_AUTOR}`;
 
   // ---- capítulo 02 (después de la tabla de fuentes: le agrega sus filas)
   await capituloNafta(ANIO_REF, ANIO_REF_2).catch((e) => {
@@ -144,3 +144,55 @@ iniciar().catch((e) => {
   console.error(e);
   $("salario-titulo").textContent = "No se pudieron cargar los datos.";
 });
+
+// ---- Sobre mí y pie (textos de config.ts; no dependen de los datos)
+function autorYPie() {
+  const foto = $<HTMLImageElement>("autor-foto");
+  foto.src = AUTOR.foto;
+  foto.alt = AUTOR.fotoAlt;
+  $("autor-nombre").textContent = AUTOR.nombre;
+  $("autor-sub").textContent = AUTOR.subtitulo;
+  $("autor-bio").textContent = AUTOR.texto;
+  // Botones: ícono decorativo + texto visible (que es el nombre accesible).
+  const boton = (id: string, href: string, icono: string, texto: string) => {
+    const a = $<HTMLAnchorElement>(id);
+    a.href = href;
+    a.innerHTML = `${icono}<span>${texto}</span>`;
+  };
+  boton("autor-email", `mailto:${AUTOR.email}`, logoGmail(), AUTOR.email);
+  boton("autor-linkedin", AUTOR.linkedin, logoLinkedin(), "LinkedIn");
+  boton("autor-github", AUTOR.github, logoGithub(), "GitHub");
+  // Pie: píldoras con ícono + texto; el botón GitHub lleva al repositorio del código.
+  $("pie-autor").textContent = `Proyecto de ${AUTOR.nombre}`;
+  boton("pie-email", `mailto:${AUTOR.email}`, iconoEmail(), AUTOR.email);
+  boton("pie-linkedin", AUTOR.linkedin, iconoLinkedin(), "LinkedIn");
+  boton("pie-github", AUTOR.github, iconoGithub(), "GitHub"); // perfil (el repo va en «Código en GitHub»)
+  if (REPO_PUBLICO) {
+    boton("pie-repo", AUTOR.repo, iconoGithub(), "Código en GitHub");
+    $("pie-codigo").hidden = false;
+  }
+  $("pie-fuentes").innerHTML =
+    `Datos oficiales: ${FUENTES_PIE.join(" · ")}. Elaboración propia. <a href="#metodologia">Ver todas las fuentes</a>`;
+}
+autorYPie();
+
+// ---- Barra de progreso de lectura (decorativa): sigue el scroll sin retraso, una actualización por cuadro.
+function progresoLectura() {
+  const barra = $("progreso-barra");
+  let pendiente = false;
+  const actualizar = () => {
+    pendiente = false;
+    const total = document.documentElement.scrollHeight - window.innerHeight;
+    const p = total > 0 ? Math.min(1, Math.max(0, window.scrollY / total)) : 0;
+    barra.style.transform = `scaleX(${p})`;
+  };
+  const pedir = () => {
+    if (!pendiente) { pendiente = true; requestAnimationFrame(actualizar); }
+  };
+  window.addEventListener("scroll", pedir, { passive: true });
+  window.addEventListener("resize", pedir);
+  window.addEventListener("pagina-lista", pedir);
+  new ResizeObserver(pedir).observe(document.body); // el alto cambia cuando se arman los gráficos
+  pedir();
+}
+progresoLectura();

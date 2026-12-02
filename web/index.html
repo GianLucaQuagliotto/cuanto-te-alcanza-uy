@@ -20,9 +20,11 @@
             <li><a href="#canasta"><span class="num">04</span> Canasta básica de alimentos (INE)</a></li>
             <li><a href="#limites"><span class="num">05</span> Límites</a></li>
             <li><a href="#metodologia">Metodología</a></li>
+            <li><a href="#sobre-mi">Sobre mí</a></li>
           </ol>
         </nav>
       </div>
+      <div class="progreso" aria-hidden="true"><div class="progreso__barra" id="progreso-barra"></div></div>
     </header>
 
     <main id="contenido">
@@ -464,12 +466,39 @@
           </div>
         </div>
       </section>
+
+      <!-- Sobre mí -->
+      <section id="sobre-mi" class="capitulo autor" aria-labelledby="autor-nombre">
+        <div class="ancho autor__in">
+          <div class="autor__marco"><div class="autor__recorte"><img class="autor__foto" id="autor-foto" loading="lazy" decoding="async" src="" alt="" /></div></div>
+          <div class="autor__texto">
+            <p class="capitulo__num">Sobre mí</p>
+            <h2 id="autor-nombre" class="autor__nombre"></h2>
+            <p class="autor__sub" id="autor-sub"></p>
+            <p class="autor__bio" id="autor-bio"></p>
+            <div class="autor__contacto">
+              <span class="autor__contacto-txt" id="autor-contacto-txt">Contactame:</span>
+              <ul class="autor__botones" aria-labelledby="autor-contacto-txt">
+                <li><a class="contacto" id="autor-email" href="#"></a></li>
+                <li><a class="contacto" id="autor-linkedin" href="#" rel="noopener" target="_blank"></a></li>
+                <li><a class="contacto" id="autor-github" href="#" rel="noopener" target="_blank"></a></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
 
     <footer class="pie">
       <div class="ancho pie__in">
         <p class="pie__autor" id="pie-autor"></p>
-        <p class="fuente">Datos oficiales del Instituto Nacional de Estadística (INE), ANCAP e IDE Uruguay. Elaboración propia.</p>
+        <ul class="pie__botones" aria-label="Contacto">
+          <li><a class="pildora" id="pie-email" href="#"></a></li>
+          <li><a class="pildora" id="pie-linkedin" href="#" rel="noopener" target="_blank"></a></li>
+          <li><a class="pildora" id="pie-github" href="#" rel="noopener" target="_blank"></a></li>
+        </ul>
+        <p class="pie__fuentes" id="pie-fuentes"></p>
+        <p class="pie__codigo" id="pie-codigo" hidden><a id="pie-repo" href="#" rel="noopener" target="_blank"></a></p>
       </div>
     </footer>
 

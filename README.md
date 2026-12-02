@@ -2,7 +2,7 @@
 
 Página web interactiva que compara la evolución de salarios y precios en Uruguay (nafta, alquiler, canasta) usando únicamente datos oficiales (INE, ANCAP, URSEA, entre otros).
 
-**Estado:** en desarrollo. Fuentes verificadas, datos limpios y auditados, y página con cuatro capítulos: salario real, nafta (con calculadora), alquiler y vivienda (con mapa por departamento, incluida la tenencia y las viviendas desocupadas del Censo 2023) y canasta básica de alimentos del INE (con calculadora) (2/12/2026; 163 chequeos automáticos pasan). Siguiente paso: publicar en Vercel. *[Este README se actualiza al cerrar cada fase.]*
+**Estado:** en desarrollo. Fuentes verificadas, datos limpios y auditados, y página con cuatro capítulos: salario real, nafta (con calculadora), alquiler y vivienda (con mapa por departamento, incluida la tenencia y las viviendas desocupadas del Censo 2023) y canasta básica de alimentos del INE (con calculadora) (2/12/2026; 163 chequeos automáticos pasan). Siguiente paso: auditoría independiente de las cifras y publicación. *[Este README se actualiza al cerrar cada fase.]*
 
 ## Cómo reproducir
 0. Instalar dependencias (Python 3.11): `pip install -r requirements.txt`.
@@ -25,4 +25,4 @@ El código es público en GitHub. Los datos originales no se incluyen: se descar
 Detalle, períodos y fecha de consulta en `METODOLOGIA.md` y `00_LOG_descargas.csv`.
 
 ## Autor y licencia
-Autor y licencia: *[pendiente de definir; sugerencia: código con licencia MIT; datos según condiciones de cada fuente]*
+Autor: Gian Luca Quagliotto (estudiante de Ciencia de Datos para Negocios y Finanzas, Universidad de Montevideo). Licencia: *[pendiente de definir; sugerencia: código con licencia MIT; datos según condiciones de cada fuente]*
