@@ -65,10 +65,12 @@
                   <output id="salida-anio" for="rango-anio"></output>
                 </label>
               </div>
+              <button type="button" id="btn-completa" class="boton boton--sec" aria-pressed="false">Ver serie completa</button>
             </div>
             <div class="lienzo" id="lienzo-salario"></div>
             <figcaption>
               <p class="leyenda-nota" id="salario-nota-grafico"></p>
+              <p class="leyenda-nota" id="salario-nota-marcados" hidden></p>
               <p class="fuente" id="salario-fuente"></p>
               <div class="acciones">
                 <details class="tabla-datos">
@@ -116,6 +118,7 @@
               serie que se usa es la oficial encadenada por el INE.
             </li>
             <li id="limite-smn"></li>
+            <li id="limite-smn-desde"></li>
             <li id="limite-marcados"></li>
             <li>
               <strong>Describir no es explicar.</strong> Los gráficos muestran cómo cambiaron salarios y precios,

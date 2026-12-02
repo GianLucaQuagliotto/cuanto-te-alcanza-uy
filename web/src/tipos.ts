@@ -33,9 +33,9 @@ export interface DatosSalario {
     smn_real_prom_reciente: number;
     comparaciones: Record<string, Comparacion>;
     smn_vigente: { importe: number; desde: string };
-    salario_real_max: { mes: string; valor: number };
-    salario_real_min: { mes: string; valor: number };
-    anios_base: number[];
+    smn_desde: string;
+    anios_base: number[]; // con las dos series completas
+    anios_base_sr: number[]; // solo salario real (serie completa)
   };
   series: Fila[];
 }
