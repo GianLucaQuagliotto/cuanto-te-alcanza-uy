@@ -1,0 +1,124 @@
+import "@fontsource/source-serif-4/600.css";
+import "@fontsource/source-serif-4/700.css";
+import "@fontsource/inter/400.css";
+import "@fontsource/inter/500.css";
+import "@fontsource/inter/600.css";
+import "@fontsource/ibm-plex-mono/400.css";
+import "./estilos.css";
+
+import { FIRMA_AUTOR, NOMBRE_PAGINA } from "./config";
+import { dia, indice, mes, mesLargo, pct, pctSigno, pesos, sig, subio } from "./formato";
+import { graficoSalario } from "./grafico_salario";
+import type { DatosSalario, Fila } from "./tipos";
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const ANIO_REF = "2010"; // año de comparación del titular (debe existir en cifras.comparaciones)
+const ANIO_REF_2 = "2020";
+
+async function iniciar() {
+  const datos: DatosSalario = await (await fetch(`${import.meta.env.BASE_URL}data/salario_real.json`)).json();
+  const { cifras, meta, series } = datos;
+  const c = cifras.comparaciones[ANIO_REF];
+  const c2 = cifras.comparaciones[ANIO_REF_2];
+  const v = cifras.ventana_reciente;
+  const ventana = `${mes(v.desde)} a ${mes(v.hasta)}`;
+  const consultado = dia(meta.fuentes[0].consultado);
+  const fuentesTxt = [...new Set(meta.fuentes.map((f) => f.organismo))].join(", ");
+
+  // ---- portada
+  $("portada-volanta").textContent = `Uruguay · ${series[0].mes.slice(0, 4)}–${cifras.ultimo_mes.slice(0, 4)} · datos oficiales`;
+  const tarjetas = [
+    { v: c.salario_real_var_pct, et: "Salario real", sub: "lo que se puede comprar con el sueldo", signo: true },
+    { v: c.ims_nominal_var_pct, et: "Salarios en pesos", sub: "sin descontar la inflación", signo: false },
+    { v: c.ipc_var_pct, et: "Precios al consumo", sub: "IPC", signo: false },
+    { v: c.smn_real_var_pct, et: "Salario mínimo real", sub: "cálculo propio", signo: true },
+  ];
+  $("cifras-portada").innerHTML = tarjetas.map((t) => `
+    <div class="cifra">
+      <dt><span class="cifra__et">${t.et}</span><span class="cifra__sub">${t.sub}</span></dt>
+      <dd class="cifra__valor ${t.signo ? (t.v >= 0 ? "sube" : "baja") : ""}">
+        <span aria-hidden="true" class="flecha">${t.v >= 0 ? "↑" : "↓"}</span>${pctSigno(t.v)}
+      </dd>
+    </div>`).join("");
+  $("portada-fuente").textContent =
+    `Promedio de ${ventana} frente al promedio de ${ANIO_REF}. Fuente: ${fuentesTxt} (consultado el ${consultado}); elaboración propia.`;
+
+  // ---- capítulo 01
+  $("salario-titulo").textContent = `Desde ${ANIO_REF}, el salario real ${subio(c.salario_real_var_pct)} ${pct(c.salario_real_var_pct)}`;
+  $("salario-bajada").textContent =
+    `En los últimos doce meses con datos (${ventana}), los salarios en pesos fueron ${pct(c.ims_nominal_var_pct)} ` +
+    `${c.ims_nominal_var_pct >= 0 ? "más altos" : "más bajos"} que en ${ANIO_REF} y los precios ${subio(c.ipc_var_pct, false)} ` +
+    `${pct(c.ipc_var_pct)}. Frente a ${ANIO_REF_2}, el salario real ${subio(c2.salario_real_var_pct)} ${pct(c2.salario_real_var_pct)}.`;
+  $("salario-texto-smn").innerHTML =
+    `La línea punteada es el <strong>salario mínimo nacional</strong>, que vale ${pesos(cifras.smn_vigente.importe)} ` +
+    `desde ${mesLargo(cifras.smn_vigente.desde)}. Para compararlo en el tiempo se lo expresa en pesos de ` +
+    `${mesLargo(meta.pesos_de)} con el IPC (cálculo propio): en los últimos doce meses promedió ` +
+    `${pesos(cifras.smn_real_prom_reciente)} de ${mes(meta.pesos_de)}, ${pct(c.smn_real_var_pct)} ` +
+    `${c.smn_real_var_pct >= 0 ? "más" : "menos"} que en ${ANIO_REF} en términos reales.`;
+  $("salario-nota-grafico").textContent =
+    `Índices mensuales; el promedio del año base vale 100. Los círculos huecos son meses marcados [sin verificar].`;
+  $("salario-fuente").textContent =
+    `Fuente: INE, Índice Medio de Salarios (salario real), Salario Mínimo Nacional e IPC (consultado el ${consultado}). ` +
+    `Salario mínimo real: elaboración propia.`;
+
+  graficoSalario(datos, {
+    lienzo: $("lienzo-salario"), tooltip: $("tooltip"), selBase: $<HTMLSelectElement>("sel-base"),
+    rango: $<HTMLInputElement>("rango-anio"), salidaAnio: $<HTMLOutputElement>("salida-anio"),
+    btnPlay: $<HTMLButtonElement>("btn-play"), baseInicial: +ANIO_REF,
+  });
+
+  // ---- tabla y CSV
+  type Col = [string, (f: Fila) => string, (f: Fila) => string | number];
+  const cols: Col[] = [
+    ["Mes", (f) => mes(f.mes), (f) => f.mes],
+    ["Salario real INE (jul-2008 = 100)", (f) => indice(f.salario_real), (f) => f.salario_real],
+    ["Salario mínimo ($ del mes)", (f) => (f.smn_nominal == null ? "—" : sig(f.smn_nominal)), (f) => f.smn_nominal ?? ""],
+    [`Salario mínimo real ($ de ${mes(meta.pesos_de)})`, (f) => (f.smn_real == null ? "—" : pesos(f.smn_real)), (f) => f.smn_real ?? ""],
+    ["IMS nominal (jul-2008 = 100)", (f) => sig(f.ims_nominal), (f) => f.ims_nominal],
+    ["IPC (oct-2022 = 100)", (f) => sig(f.ipc), (f) => f.ipc],
+    ["Nota", (f) => (f.nota ? "Marcado [sin verificar]" : ""), (f) => f.nota ?? ""],
+  ];
+  const filas = [...series].reverse();
+  $("tabla-salario").innerHTML = `<table><thead><tr>${cols.map((k) => `<th scope="col">${k[0]}</th>`).join("")}</tr></thead>
+    <tbody>${filas.map((f) => `<tr>${cols.map((k) => `<td>${k[1](f)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  $("btn-csv").addEventListener("click", () => {
+    const esc = (x: unknown) => (/[",\n]/.test(String(x)) ? `"${String(x).replace(/"/g, '""')}"` : String(x));
+    const csv = [cols.map((k) => esc(k[0])).join(","), ...series.map((f) => cols.map((k) => esc(k[2](f))).join(","))].join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
+    a.download = "salario_real_uruguay.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  // ---- límites (fechas y meses salen de los datos)
+  $("limite-smn").innerHTML =
+    `<strong>El salario mínimo real es un cálculo propio.</strong> En cada mes se toma el último ajuste vigente y se ` +
+    `lo divide por el IPC de ese mes. El último ajuste publicado rige desde ${mesLargo(cifras.smn_vigente.desde)} y se ` +
+    `supone vigente hasta ${mesLargo(cifras.ultimo_mes)}, el último mes con IPC.`;
+  const marcados = series.filter((f) => f.nota).map((f) => mesLargo(f.mes));
+  $("limite-marcados").innerHTML =
+    `<strong>Meses marcados.</strong> En ${marcados.join(" y ")} el salario real oficial no coincide con el cálculo ` +
+    `índice de salarios ÷ IPC, que sí coincide en todos los demás meses. Se muestran tal como los publica el INE, ` +
+    `marcados en el gráfico, y no se usan para señalar el máximo ni el mínimo de la serie.`;
+
+  $("ipc-base").textContent = mesLargo(meta.ipc_base_actual);
+
+  // ---- metodología
+  $("metodo-calculos").innerHTML =
+    `<strong>Salario real:</strong> serie oficial del INE, sin cambios. <strong>Salario mínimo real:</strong> importe ` +
+    `vigente en cada mes × IPC de ${mesLargo(meta.pesos_de)} ÷ IPC del mes. <strong>Variaciones:</strong> promedio de ` +
+    `los últimos doce meses con datos (${ventana}) contra el promedio de un año calendario completo; comparar ciclos de ` +
+    `doce meses evita el efecto de los meses de ajuste salarial. <strong>Año base:</strong> cada curva se divide por su ` +
+    `promedio en el año elegido y se multiplica por 100. Datos generados el ${dia(meta.generado)}.`;
+  $("tabla-fuentes").innerHTML = meta.fuentes.map((f) => `
+    <tr><td>${f.organismo}</td><td><a href="${encodeURI(f.url)}" rel="noopener">${f.titulo}</a></td>
+    <td class="mono">${f.archivo}</td><td class="mono">${dia(f.consultado)}</td></tr>`).join("");
+
+  $("pie-autor").textContent = `${NOMBRE_PAGINA} · ${FIRMA_AUTOR}`;
+}
+
+iniciar().catch((e) => {
+  console.error(e);
+  $("salario-titulo").textContent = "No se pudieron cargar los datos.";
+});
