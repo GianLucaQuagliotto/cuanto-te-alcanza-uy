@@ -27,14 +27,16 @@ export async function capituloCanasta() {
 
   // ---- titular y bajada
   $("canasta-titulo").textContent =
-    `La canasta básica de comida de una persona en Montevideo costó ${pesos(m.cba)} en ${mesLargo(c.ultimo_mes)}: ` +
+    `La canasta básica de alimentos (INE) de una persona en Montevideo costó ${pesos(m.cba)} en ${mesLargo(c.ultimo_mes)}: ` +
     `${entero(m.horas_smn)} horas de trabajo con el salario mínimo`;
   $("canasta-bajada").textContent =
-    `Es la Canasta Básica Alimentaria del INE, el valor de la línea de indigencia: la comida que cubre ${entero(doc.kcal_dia)} ` +
-    `kilocalorías por día, armada con lo que consume un grupo de hogares de referencia. Equivale al ${pct(m.pct_smn, 0)} de un salario mínimo ` +
-    `(${pesos(c.smn)}); en el Interior cuesta ${pesos(i.cba)}, el ${pct(i.pct_smn, 0)}. En los últimos 12 meses (${ventanaCba}) la canasta de ` +
-    `Montevideo fue el ${pct(m.pct_smn_reciente)} de un salario mínimo, contra el ${pct(m.pct_smn_base)} en ${c.anio_base}. Con el salario ` +
-    `promedio, según el IPC, hoy se compra ${pct(p1.poder_compra_var_pct)} ${masMenos(p1.poder_compra_var_pct)} comida que en ${A1}.`;
+    `Las horas son una estimación con un supuesto: ${H} horas de trabajo por mes (unas ${entero((H * 12) / 52)} por semana). ` +
+    `Es la Canasta Básica Alimentaria del INE, el valor de la línea de indigencia: los alimentos que cubren ${entero(doc.kcal_dia)} ` +
+    `kilocalorías por día, según lo que consume un grupo de hogares de referencia. En ${mesLargo(c.ultimo_mes)} equivale al ` +
+    `${pct(m.pct_smn, 0)} de un salario mínimo (${pesos(c.smn)}); en el Interior cuesta ${pesos(i.cba)}, el ${pct(i.pct_smn, 0)}. ` +
+    `En los últimos 12 meses (${ventanaCba}) la canasta de Montevideo fue en promedio el ${pct(m.pct_smn_reciente)} de un salario mínimo, ` +
+    `contra el ${pct(m.pct_smn_base)} en el promedio de ${c.anio_base}. Según el IPC, en los últimos 12 meses (${ventanaIpc}) el salario ` +
+    `promedio compró ${pct(p1.poder_compra_var_pct)} ${masMenos(p1.poder_compra_var_pct)} alimentos que en el promedio de ${A1}.`;
 
   // ---- 1) CBA en el tiempo (Montevideo e Interior)
   const filas = datos.cba;
@@ -45,7 +47,7 @@ export async function capituloCanasta() {
       id: k, nombre: k === "mvd" ? "Montevideo" : "Interior", clase: j === 0 ? "serie-sr" : "serie-smn",
       puntos: filas.map((f) => ({ mes: f.mes, v: valor(f, k, vista) })),
     })),
-    eje: vista === "smn" ? "% de un salario mínimo, por persona" : vista === "horas" ? "Horas de trabajo con salario mínimo, por persona" : "$ por persona por mes (pesos de cada mes)",
+    eje: vista === "smn" ? "% de un salario mínimo, por persona" : vista === "horas" ? `Horas de trabajo con salario mínimo, por persona (supuesto: ${H} h por mes)` : "$ por persona por mes (pesos de cada mes)",
     fmt: vista === "smn" ? (v) => pct(v) : vista === "horas" ? (v) => `${unDec(v)} h` : pesos,
     fmtEje: (v) => entero(v),
     desdeCero: true,
@@ -56,17 +58,18 @@ export async function capituloCanasta() {
   const gCba = graficoLineas({ lienzo: $("lienzo-cba"), tooltip: $("tooltip") }, configCba(selCba.value));
   const notaCba = (vista: string) =>
     `Valor por persona de la Canasta Básica Alimentaria (metodología 2017 del INE). Incluye comidas fuera del hogar ` +
-    `(${pct(doc.fuera_del_hogar.Montevideo)} del valor en Montevideo) y bebidas alcohólicas (${pct(doc.alcohol.Montevideo)}): ` +
-    `no es solo la compra del súper.` +
+    `(${pct(doc.fuera_del_hogar.Montevideo)} del valor en Montevideo) y bebidas alcohólicas (${pct(doc.alcohol.Montevideo)}), ` +
+    `según los ponderadores de mayo 2017 de la metodología: no es solo la compra del súper.` +
     (vista === "pesos" ? "" : ` La línea baja de golpe cada vez que sube el salario mínimo y sube de a poco con los precios.`) +
-    (vista === "horas" ? ` Horas: canasta ÷ (salario mínimo ÷ ${H} horas por mes, supuesto).` : "");
+    (vista === "horas" ? ` Horas: canasta ÷ (salario mínimo ÷ ${H} horas por mes). Las ${H} horas son un supuesto, no un dato.` : "");
   $("cba-nota").textContent = notaCba(selCba.value);
   selCba.addEventListener("change", () => { gCba.actualizar(configCba(selCba.value)); $("cba-nota").textContent = notaCba(selCba.value); });
   $("cba-texto").textContent =
-    `Descontada la inflación, la canasta de Montevideo cuesta ${pct(m.cba_real_var_pct)} ${masMenos(m.cba_real_var_pct)} que en ${c.anio_base} ` +
-    `(Interior: ${pctSigno(i.cba_real_var_pct)}): la comida básica se encareció más que el resto de los precios. Aun así pesa menos en el ` +
-    `salario mínimo, porque este subió más. En el último año (${mes(c.mes_12_antes)} a ${mes(c.ultimo_mes)}) la canasta de Montevideo ` +
-    `subió ${pct(m.var12_pct)} en pesos, y el IPC general ${pct(c.ipc_var12_pct)}.`;
+    `Descontada la inflación, en los últimos 12 meses (${ventanaCba}) la canasta de Montevideo costó ${pct(m.cba_real_var_pct)} ` +
+    `${masMenos(m.cba_real_var_pct)} que en el promedio de ${c.anio_base} (Interior: ${pctSigno(i.cba_real_var_pct)}, mismos períodos): los ` +
+    `alimentos básicos se encarecieron más que el resto de los precios. Aun así pesan menos en el salario mínimo, porque este subió más. ` +
+    `Entre ${mesLargo(c.mes_12_antes)} y ${mesLargo(c.ultimo_mes)} la canasta de Montevideo subió ${pct(m.var12_pct)} en pesos, y el IPC ` +
+    `general ${pct(c.ipc_var12_pct)}.`;
   $("cba-fuente").textContent =
     `Fuente: INE, líneas de pobreza e indigencia per cápita, metodología 2017 (consultado el ${consultado}); INE, Salario Mínimo Nacional. ` +
     `Porcentaje del salario mínimo y horas: elaboración propia.`;
@@ -100,13 +103,14 @@ export async function capituloCanasta() {
     const parte = (canasta / sueldo) * 100;
     $("calcc-resultado").innerHTML = `
       <p class="calc__grande"><strong>${pct(parte, 0)}</strong> de tu sueldo</p>
-      <p>La canasta básica de comida de ${n === 1 ? "una persona" : `un hogar de ${n} personas`} en ${REGION[k]} costó
+      <p>La canasta básica de alimentos (INE) de ${n === 1 ? "una persona" : `un hogar de ${n} personas`} en ${REGION[k]} costó
         <strong>${pesos(canasta)}</strong> en ${mesLargo(c.ultimo_mes)}: ${entero(canasta / (sueldo / horas))} horas de tu trabajo.</p>
       <p>${parte <= 100 ? `Tu sueldo cubre ${unDec(sueldo / canasta)} veces esa canasta.` : `Tu sueldo no alcanza a cubrir esa canasta.`}</p>
       <p class="calc__nota">Cálculo propio: canasta por persona del INE × ${n === 1 ? "1 persona" : `${n} personas`} (el INE la multiplica así, sin descuento por tamaño del hogar).
-        Es un piso de comida, no lo que gasta en promedio un hogar.</p>`;
+        Es un piso de alimentos, no lo que gasta en promedio un hogar.</p>`;
     $("calcc-supuestos").textContent =
-      `Supuestos: ${n === 1 ? "1 persona" : `${n} personas`}, ${REGION[k]}, ${entero(horas)} horas de trabajo por mes. ` +
+      `Supuestos: ${n === 1 ? "1 persona" : `${n} personas`}, ${REGION[k]}, ${entero(horas)} horas de trabajo por mes ` +
+      `(${horas === H ? "supuesto por defecto" : `valor elegido; por defecto ${H}`}). ` +
       `Fuente: INE, Canasta Básica Alimentaria per cápita de ${mes(c.ultimo_mes)}.`;
   }
   for (const e of [inSueldo, inPersonas, selRegion, inHoras]) e.addEventListener("input", calcular);
@@ -149,26 +153,27 @@ export async function capituloCanasta() {
     `${nombreMes(aj.meses_ajuste[1])}, y como máximo ${pct(aj.ims_var_media_otros_max)} en los demás meses, mientras los precios de la comida ` +
     `subieron en promedio ${pct(aj.alimentos_var_media)} por mes.`;
   $("alim-texto").textContent =
-    `En los últimos 12 meses (${ventanaIpc}) la comida costó ${pct(p1.alimentos_real_var_pct)} ${masMenos(p1.alimentos_real_var_pct)} que en ${A1} ` +
-    `descontada la inflación, y el salario real ${p1.salario_real_var_pct >= 0 ? "subió" : "bajó"} ${pct(p1.salario_real_var_pct)}: el salario ` +
-    `le ganó a la comida. Frente a ${A2}, la comida está ${pct(p2.alimentos_real_var_pct)} ${p2.alimentos_real_var_pct >= 0 ? "más cara" : "más barata"} ` +
-    `y el salario promedio compra ${pct(p2.poder_compra_var_pct)} ${masMenos(p2.poder_compra_var_pct)} comida. Entre los años completos, ` +
-    `la comida real estuvo más barata en ${ci.anio_min_alimentos_real} y más cara en ${ci.anio_pico_alimentos_real}.`;
+    `En los últimos 12 meses (${ventanaIpc}), descontada la inflación, los alimentos costaron ${pct(p1.alimentos_real_var_pct)} ` +
+    `${masMenos(p1.alimentos_real_var_pct)} que en el promedio de ${A1}, y el salario real fue ${pct(p1.salario_real_var_pct)} ` +
+    `${p1.salario_real_var_pct >= 0 ? "más alto" : "más bajo"}: el salario les ganó a los alimentos. En los mismos 12 meses, frente al promedio ` +
+    `de ${A2}, los alimentos estuvieron ${pct(p2.alimentos_real_var_pct)} ${p2.alimentos_real_var_pct >= 0 ? "más caros" : "más baratos"} ` +
+    `y el salario promedio compró ${pct(p2.poder_compra_var_pct)} ${masMenos(p2.poder_compra_var_pct)} alimentos. Entre los años completos, ` +
+    `los alimentos estuvieron más baratos en ${ci.anio_min_alimentos_real} y más caros en ${ci.anio_pico_alimentos_real} (siempre frente al resto de los precios).`;
   $("alim-fuente").textContent =
     `Fuente: INE, IPC por división (base octubre 2022), IPC general e Índice Medio de Salarios (consultado el ${consultado}). ` +
     `Comida real y poder de compra: elaboración propia.`;
 
   // ---- límites, metodología y fuentes
   $("limite-canasta").innerHTML =
-    `<strong>Canasta: un piso, no el gasto de un hogar.</strong> La Canasta Básica Alimentaria es el valor de la línea de indigencia del INE: ` +
+    `<strong>Canasta básica de alimentos (INE): un piso, no el gasto de un hogar.</strong> La Canasta Básica Alimentaria es el valor de la línea de indigencia del INE: ` +
     `la comida mínima por persona, igual para un adulto que para un niño, y sin descuento por vivir en un hogar grande. Incluye comidas fuera ` +
     `del hogar y bebidas alcohólicas. Se usa la metodología 2017 (desde ${c.anio_base}); la de 2006 es otra canasta y no se une con esta. ` +
     `El IPC de alimentos mide cuánto cambian los precios de la canasta de un hogar promedio, no su nivel. Los precios por comercio y por marca ` +
-    `del Sistema de Información de Precios al Consumidor (MEF) no se usan todavía: no forman una canasta y su histórico pesa varios gigabytes.`;
+    `del Sistema de Información de Precios al Consumidor (MEF) no se usan: no forman una canasta y su histórico pesa varios gigabytes.`;
   $("metodo-canasta").innerHTML =
     `<strong>Canasta básica:</strong> serie oficial del INE, sin cambios (valores de mayo 2017 actualizados cada mes con índices de clase del ` +
-    `IPC; <a href="${encodeURI(meta.metodologia_url)}" rel="noopener">metodología 2017</a>). Se verificó recalculándola con esos índices y ` +
-    `con los valores publicados en el informe de pobreza del INE. <strong>Canasta en salarios mínimos:</strong> canasta del mes ÷ salario ` +
+    `IPC; <a href="${encodeURI(meta.metodologia_url)}" rel="noopener">metodología 2017</a>). Se contrastó con los valores publicados en el ` +
+    `informe de pobreza del INE y con una reconstrucción propia con esos índices, que es aproximada (no coincide exactamente). <strong>Canasta en salarios mínimos:</strong> canasta del mes ÷ salario ` +
     `mínimo vigente ese mes; comparaciones: ${ci.definicion_periodos}, con ${c.anio_base} como primer año completo. <strong>Comida real:</strong> ` +
     `IPC de alimentos ÷ IPC general. <strong>Poder de compra en comida:</strong> salario real ÷ comida real, con ${A1} como primer año completo del índice.`;
   const tbody = $("tabla-fuentes");

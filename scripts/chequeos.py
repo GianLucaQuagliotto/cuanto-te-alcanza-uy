@@ -625,7 +625,7 @@ for reg_, j_, v0 in (("Montevideo", 2, 3369), ("Interior", 3, 2904)):
     vi, vr = c17[reg_].pct_change(), rc.reindex(c17.index).pct_change()
     err = {L: (vi - vr.shift(L)).abs().mean() * 100 for L in (-1, 0, 1)}
     ok(d_.notna().all() and d_.abs().max() < 1.0 and min(err, key=err.get) == 0,
-       f"CBA {reg_}: recálculo con índices de clase del IPC dentro de ±1 % en {d_.notna().sum()} meses "
+       f"CBA {reg_}: reconstrucción aproximada con índices de clase del IPC (no exacta) dentro de ±1 % en {d_.notna().sum()} meses "
        f"(máx. {d_.abs().max():.2f} %); los meses coinciden con los del IPC (error var. mensual {err[0]:.2f} pp vs {err[-1]:.2f}/{err[1]:.2f})")
 # --- C) las dos metodologías (no se unen) crecen parecido en el período común
 c06 = cba_t[(cba_t.metodologia == 2006) & (cba_t.canasta == "cba") & (cba_t.region == "Montevideo")].set_index("fecha").valor

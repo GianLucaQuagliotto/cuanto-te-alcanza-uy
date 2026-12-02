@@ -17,7 +17,7 @@
             <li><a href="#salario"><span class="num">01</span> Salario real</a></li>
             <li><a href="#nafta"><span class="num">02</span> Nafta</a></li>
             <li><a href="#alquiler"><span class="num">03</span> Alquiler y vivienda</a></li>
-            <li><a href="#canasta"><span class="num">04</span> Canasta</a></li>
+            <li><a href="#canasta"><span class="num">04</span> Canasta básica de alimentos (INE)</a></li>
             <li><a href="#limites"><span class="num">05</span> Límites</a></li>
             <li><a href="#metodologia">Metodología</a></li>
           </ol>
@@ -33,7 +33,7 @@
           <h1 class="portada__titulo">¿Rendía más la plata antes que ahora?</h1>
           <p class="portada__bajada">
             Salarios y precios en Uruguay, medidos solo con datos oficiales. Compara lo que subieron los sueldos
-            con lo que subieron los precios y con lo que cuestan la nafta, el alquiler y la canasta básica de comida.
+            con lo que subieron los precios y con lo que cuestan la nafta, el alquiler y la canasta básica de alimentos (INE).
           </p>
           <dl class="cifras" id="cifras-portada"></dl>
           <p class="fuente" id="portada-fuente"></p>
@@ -273,11 +273,11 @@
       <!-- 04 Canasta -->
       <section id="canasta" class="capitulo capitulo--suave" aria-labelledby="canasta-titulo">
         <div class="ancho">
-          <p class="capitulo__num"><span>04</span> Canasta</p>
+          <p class="capitulo__num"><span>04</span> Canasta básica de alimentos (INE)</p>
           <h2 id="canasta-titulo" class="titular"></h2>
           <p class="bajada" id="canasta-bajada"></p>
 
-          <h3 class="subtitulo">Cuánto cuesta la canasta básica de comida</h3>
+          <h3 class="subtitulo">Cuánto cuesta la canasta básica de alimentos (INE)</h3>
           <figure class="grafico" id="graf-cba">
             <div class="controles">
               <label class="control">
@@ -305,7 +305,7 @@
           <div class="texto"><p id="cba-texto"></p></div>
 
           <form class="calc" id="calc-canasta" aria-labelledby="calc-canasta-titulo" onsubmit="return false">
-            <h3 id="calc-canasta-titulo" class="calc__titulo">¿Cuánto de tu sueldo se lleva la canasta de comida?</h3>
+            <h3 id="calc-canasta-titulo" class="calc__titulo">¿Cuánto de tu sueldo se lleva la canasta básica de alimentos?</h3>
             <div class="calc__campos">
               <label class="control">
                 <span>Sueldo líquido por mes ($)</span>
@@ -332,7 +332,7 @@
             <p class="fuente" id="calcc-supuestos"></p>
           </form>
 
-          <h3 class="subtitulo">Cuánto subió la comida frente a los sueldos</h3>
+          <h3 class="subtitulo">Cuánto subieron los alimentos frente a los sueldos (IPC)</h3>
           <figure class="grafico" id="graf-alim">
             <div class="controles">
               <label class="control">

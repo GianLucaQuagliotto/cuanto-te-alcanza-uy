@@ -43,8 +43,8 @@ Cada archivo se abrió y se comprobó contra un valor publicado o por un segundo
 | INE – Alquileres vigentes (cerrada y abierta) | 4 archivos en `05_Alquileres_INE` | cerrada 11/2019 – 03/2026; abierta 09/2025 – 09/2026 | Totales = boletines técnicos del INE (set-25, dic-25, mar-26, jun-26, jul-26), exactos; coherencia interna (2/12/2026) | Sí, como panel aparte |
 | IDE – Límites departamentales | `11_Mapas_IDE/Limites_departamentales_IDE.geojson` | datos del 21/06/2019 | 19 contornos; área de cada uno vs Censo ±2,7 % | Sí (mapa); licencia [sin verificar] |
 | INE – Censo 2023 | 2 archivos en `06_Censo_2023` | 2023 | Población: suma de departamentos = 3.499.451 | Sí |
-| INE – Canasta Básica Alimentaria (CBA) | 2 planillas en `03_Canasta_Super_SIPC` (metodología 2017 y 2006) | 2017: 01/2016 – 10/2026; 2006: 01/2001 – 04/2025 | Mayo 2017 = $3.369 / $2.904 (metodología); 60 valores del informe de pobreza (con un mes de corrimiento); recálculo con índices de clase del IPC ±0,7 % | Sí (solo la de 2017) |
-| MEF – SIPC (súper) | productos, comercios, nota y reporte mensual set-2026; precios diarios no bajados | 2007 – 2026 (catálogo de datos abiertos; Licencia de Datos Abiertos – Uruguay) | — | No, por ahora (a decidir) |
+| INE – Canasta Básica Alimentaria (CBA) | 2 planillas en `03_Canasta_Super_SIPC` (metodología 2017 y 2006) | 2017: 01/2016 – 10/2026; 2006: 01/2001 – 04/2025 | Mayo 2017 = $3.369 / $2.904 (metodología); 60 valores del informe de pobreza (con un mes de corrimiento); reconstrucción aproximada con índices de clase del IPC (±0,7 %, no exacta) | Sí (solo la de 2017) |
+| MEF – SIPC (súper) | productos, comercios, nota y reporte mensual set-2026; precios diarios no bajados | 2007 – 2026 (catálogo de datos abiertos; Licencia de Datos Abiertos – Uruguay) | — | No (decisión del 2/12/2026; opcional en Fase 7) |
 
 ## Ojo con (va en la metodología del sitio)
 
@@ -70,6 +70,7 @@ Las tablas limpias están en `10_datos_limpios/` (`python scripts/limpiar_datos.
 - **Límites departamentales (IDE):** vienen como contornos (MultiLineString), no polígonos; 3 no cierran por 1-20 m. `limpiar_datos.py` los cierra. El hueco central es el embalse de Rincón del Bonete. La ficha del catálogo dio 404 el 2/12/2026 (licencia sin leer).
 
 ## Canasta (Fase 5, 2/12/2026)
+- **Nombre en la página:** «Canasta básica de alimentos (INE)» (no «canasta del súper»).
 - **CBA del INE:** dos planillas con metodologías distintas (2006 y 2017) que **no se unen**. La página usa la de 2017 (desde ene-2016). Incluye comidas fuera del hogar (~10 %) y alcohol (~2 %): no es "la compra del súper".
 - **Fechas:** la planilla está fechada por el mes de los precios (comprobado con el IPC por clase). El informe de pobreza del INE muestra los mismos valores rotulados un mes después (mes de la encuesta). No confundir.
-- **SIPC (MEF):** precios diarios por comercio y marca (~1,5 GB por año, ~20 GB en total), con Licencia de Datos Abiertos – Uruguay (se puede reutilizar citando proveedor, licencia y conjunto, y aclarando los cambios; no hay que aceptar términos). No es una canasta. Pendiente: decidir si se usa.
+- **SIPC (MEF):** precios diarios por comercio y marca (~1,5 GB por año, ~20 GB en total), con Licencia de Datos Abiertos – Uruguay (se puede reutilizar citando proveedor, licencia y conjunto, y aclarando los cambios; no hay que aceptar términos). No es una canasta. Decisión (2/12/2026): no se usa; opcional para la Fase 7.
