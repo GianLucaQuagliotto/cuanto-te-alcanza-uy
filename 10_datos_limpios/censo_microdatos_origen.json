@@ -1,0 +1,16 @@
+[
+ {
+  "archivo": "personas_ext_11_2026.rar",
+  "bytes": 139287561,
+  "sha256": "f34f178c2c3318ecc55c8a5941b58a47a7ae94639ad995956a63c34e0a6ec912",
+  "fecha_descarga": "2026-12-02",
+  "url_fuente": "https://www4.ine.gub.uy/anda/index.php/catalog/786"
+ },
+ {
+  "archivo": "viviendas_ext_05_2026.rar",
+  "bytes": 8860957,
+  "sha256": "9a8ad5cc5904f43faeefed09da38179a8501c0ff95ef5c1247588bc9d7604087",
+  "fecha_descarga": "2026-12-02",
+  "url_fuente": "https://www4.ine.gub.uy/anda/index.php/catalog/786"
+ }
+]

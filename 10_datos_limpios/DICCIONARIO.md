@@ -111,6 +111,24 @@ Fuente: `06_Censo_2023/Censo2023_poblacion_superficie_densidad_por_departamento.
 Son **hogares**, no viviendas; no incluye viviendas desocupadas.
 Fuente: `06_Censo_2023/Censo2023_viviendas_por_area_y_tenencia.xlsx` (Cuadro 1).
 
+## censo_tenencia_depto.csv — INE, Censo 2023, microdatos: hogares particulares por tenencia y departamento
+| Columna | Unidad / descripción |
+|---|---|
+| codigo_depto, departamento | código INE 01-19 y nombre |
+| tenencia | propietario (incluye a quienes la están pagando) / cooperativa / inquilino / ocupante (usufructuario u ocupante) / sin_dato (códigos 8888 y 9898) |
+| hogares | hogares particulares ponderados (suma del ponderador W del INE, con todos los decimales) |
+| hogares_sin_ponderar | registros de hogar en los microdatos (control; mínimo 40 por celda) |
+Hogar = persona de referencia (UNIVERSO 1, PERID 1); tenencia = HOGTE01 (cuestionario de hogar, pregunta 1).
+Fuente: microdatos del Censo 2023, personas, versión nov-2026 (ANDA del INE). Genera `scripts/censo_microdatos.py`.
+
+## censo_viviendas_depto.csv — INE, Censo 2023, microdatos: viviendas particulares por condición de ocupación
+| Columna | Unidad / descripción |
+|---|---|
+| codigo_depto, departamento | código INE 01-19 y nombre |
+| condicion | ocupada_presentes / ocupada_ausentes / desocupada_uso_temporal / desocupada_alquiler_venta / desocupada_construccion / desocupada_ruinosa / desocupada_vacante / desocupada_ignorado (VIVVO03) |
+| viviendas | cantidad de viviendas particulares (VIVVO00 = 1), **sin ponderar**: el INE no pondera viviendas |
+Fuente: microdatos del Censo 2023, viviendas, versión may-2026 (ANDA del INE). `censo_microdatos_origen.json` guarda hash y fecha de los dos .rar.
+
 ## departamentos.geojson — IDE Uruguay, límites departamentales (datos del 21/06/2019)
 Un polígono por departamento (lon/lat, WGS84). Propiedades: `codigo_depto` (código INE 01-19), `departamento` (con tildes), `nombre_original` (como viene en el archivo, sin tildes), `hueco_cerrado_m` (metros entre el primer y el último punto del contorno original, que se cerró: Montevideo 1, Durazno 7, Rocha 20; el resto 0), `fecha_datos`.
 El original trae contornos (MultiLineString), no polígonos. Fuente: `11_Mapas_IDE/Limites_departamentales_IDE.geojson`.
