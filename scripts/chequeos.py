@@ -538,6 +538,154 @@ else:
     ok(abs(A["meta"]["geo"]["dif_area_max_pct"] - abs(difs[peor])) < 1e-6,
        f"Mapa: la diferencia máxima de área que muestra la página ({A['meta']['geo']['dif_area_max_pct']:.2f} %) = recálculo")
 
+print("\nG) Canasta")
+cba_t = leer("canasta_basica_ine.csv", ["fecha"])
+c17 = cba_t[(cba_t.metodologia == 2017) & (cba_t.canasta == "cba")].pivot(index="fecha", columns="region", values="valor")
+# --- relectura independiente de la planilla (xlrd), todas las celdas de las dos metodologías
+for met, archivo, ncols in (("2017", "INE_CBA_LP_LI_percapita_metodologia2017_desde2016.xls", 12),
+                            ("2006", "INE_CBA_LP_LI_percapita_metodologia2006_2001-2025.xls", 12)):
+    sh = xlrd.open_workbook(ruta("03_Canasta_Super_SIPC", archivo)).sheet_by_index(0)
+    lim = cba_t[cba_t.metodologia == int(met)]
+    cols = sorted({(r_, c_) for r_, c_ in zip(lim.region, lim.canasta)})
+    n_cel, dif = 0, 0.0
+    # mapa columna -> (región, canasta) igual al del script de limpieza, leído del encabezado con xlrd
+    fila_reg, fila_can = (3, 4) if met == "2017" else (4, 5)
+    reg_act, mapa = None, {}
+    for j in range(1, ncols):
+        rv = str(sh.cell_value(fila_reg, j)).strip()
+        if rv:
+            reg_act = {"Interior Urbano": "Interior urbano", "Interior Rural": "Interior rural"}.get(rv, rv)
+        cv = str(sh.cell_value(fila_can, j)).strip()
+        if not cv:
+            continue
+        sub = str(sh.cell_value(fila_can + 1, j)).strip() if met == "2017" else ""
+        base_ = cv.split(" ")[0].lower()
+        mapa[j] = (reg_act, base_ + ("_" + sub.replace(" ", "_") if sub else ""))
+    piv = lim.pivot_table(index="fecha", columns=["region", "canasta"], values="valor", dropna=False)
+    for i in range(sh.nrows):
+        if sh.cell_type(i, 0) != xlrd.XL_CELL_DATE:
+            continue
+        f = pd.Timestamp(xlrd.xldate_as_datetime(sh.cell_value(i, 0), 0))
+        for j, k in mapa.items():
+            v = sh.cell_value(i, j)
+            lv = piv.loc[f, k]
+            if str(v).strip() == "..":
+                dif = max(dif, 0 if pd.isna(lv) else float("inf"))
+            else:
+                dif = max(dif, abs(float(v) - lv))
+            n_cel += 1
+    ok(n_cel == len(lim) and dif < 1e-9 and set(mapa.values()) == set(cols),
+       f"CBA metodología {met}: relectura con xlrd = tabla limpia ({n_cel} celdas, dif. máx. {dif:.1e})")
+ok(len(c17) == 130 and meses_continuos(c17.index) and str(c17.index[0].date()) == "2016-01-01",
+   f"CBA 2017: {len(c17)} meses continuos desde ene-2016 hasta {c17.index[-1]:%Y-%m}")
+# --- A) metodología 2017 del INE: valores de mayo 2017 ($3.369 Montevideo, $2.904 Interior, redondeados)
+ok(round(c17.loc["2017-05-01", "Montevideo"]) == 3369 and round(c17.loc["2017-05-01", "Interior"]) == 2904,
+   "CBA mayo 2017 = $3.369 (Montevideo) y $2.904 (Interior), metodología 2017 del INE")
+# --- A) informe de pobreza 1er semestre 2026, Cuadro 3 (60 valores). El informe rotula por mes de encuesta:
+# cada fila coincide con la planilla del MES ANTERIOR (mes de los precios). Se controla que coincidan así y no
+# en el mismo mes.
+import html as _html
+t_ = open(ruta("03_Canasta_Super_SIPC", "documentos", "INE_informe_pobreza_primer_semestre_2026.html"), encoding="utf-8", errors="replace").read()
+t_ = re.sub(r"\s+", " ", _html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"<script.*?</script>|<style.*?</style>", "", t_, flags=re.S))))
+seg = t_[t_.find("Cuadro 3:"):][:1500]
+c17t = cba_t[cba_t.metodologia == 2017].pivot_table(index="fecha", columns=["region", "canasta"], values="valor")
+orden = [(r_, k_) for r_ in ("Montevideo", "Interior") for k_ in ("cba", "cbna_inquilinos", "cbna_no_inquilinos", "cbt_inquilinos", "cbt_no_inquilinos")]
+d_ant, d_mismo, n_inf = 0.0, 0.0, 0
+for k_, mn in enumerate(["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio"]):
+    mm = re.search(mn + r" ((?:[\d.]+ ){10})", seg)
+    if not mm:
+        continue
+    vals = [int(z.replace(".", "")) for z in mm.group(1).split()]
+    f_ = pd.Timestamp(2026, k_ + 1, 1)
+    d_ant = max(d_ant, max(abs(v - c17t.loc[f_ - pd.DateOffset(months=1), o]) for v, o in zip(vals, orden)))
+    d_mismo = max(d_mismo, max(abs(v - c17t.loc[f_, o]) for v, o in zip(vals, orden)))
+    n_inf += 10
+ok(n_inf == 60 and d_ant <= 0.5 and d_mismo > 5,
+   f"Informe de pobreza 1er sem. 2026, Cuadro 3: 60 valores = planilla del mes anterior (dif. máx. {d_ant:.2f}; mismo mes: {d_mismo:.0f})")
+# --- B) recálculo independiente: valor de mayo 2017 × índices de clase del IPC (ponderadores del Cuadro 4.1)
+CUADRO_41 = [("0111", "0111", 12.417, 12.576), ("0111", "0111", 5.639, 6.152), ("0112", "0112", 20.290, 21.753),
+             ("0112", "0112", 5.387, 4.279), ("0113", "0113", 1.154, 0.813), ("0114", "0114", 9.649, 9.294),
+             ("0114", "0114", 1.699, 1.726), ("0116", "0116", 3.662, 3.830), ("0117", "0117", 5.590, 5.806),
+             ("0117", "0117", 2.739, 2.990), ("0117", "0117", 0.427, 0.577), ("0118", "0118", 2.420, 2.719),
+             ("0119", "0119", 0.410, 0.488), ("0115", "0115", 2.333, 2.628), ("0121", "012", 2.612, 3.926),
+             ("0119", "0119", 2.817, 1.626), ("0122", "012", 8.472, 6.366), ("021", "021", 1.986, 1.205),
+             ("1111", "1111", 10.296, 11.247)]
+ok(abs(sum(w[2] for w in CUADRO_41) - 100) < 0.01 and abs(sum(w[3] for w in CUADRO_41) - 100) < 0.01,
+   "CBA: los 19 ponderadores del Cuadro 4.1 suman 100 (Montevideo e Interior)")
+corte = pd.Timestamp("2022-10-01")
+def clase(c10, c22):
+    a_ = p10[p10.codigo == c10].drop_duplicates("fecha").set_index("fecha").indice.sort_index()
+    b_ = p22[p22.codigo == c22].drop_duplicates("fecha").set_index("fecha").indice.sort_index()
+    a_ = a_[a_.index <= corte]
+    return pd.concat([a_, b_[b_.index > corte] * a_[corte] / 100])
+b17 = pd.Timestamp("2017-05-01")
+for reg_, j_, v0 in (("Montevideo", 2, 3369), ("Interior", 3, 2904)):
+    rc = v0 * sum(w[j_] / 100 * clase(w[0], w[1]) / clase(w[0], w[1])[b17] for w in CUADRO_41)
+    d_ = (rc.reindex(c17.index) / c17[reg_] - 1) * 100
+    vi, vr = c17[reg_].pct_change(), rc.reindex(c17.index).pct_change()
+    err = {L: (vi - vr.shift(L)).abs().mean() * 100 for L in (-1, 0, 1)}
+    ok(d_.notna().all() and d_.abs().max() < 1.0 and min(err, key=err.get) == 0,
+       f"CBA {reg_}: recálculo con índices de clase del IPC dentro de ±1 % en {d_.notna().sum()} meses "
+       f"(máx. {d_.abs().max():.2f} %); los meses coinciden con los del IPC (error var. mensual {err[0]:.2f} pp vs {err[-1]:.2f}/{err[1]:.2f})")
+# --- C) las dos metodologías (no se unen) crecen parecido en el período común
+c06 = cba_t[(cba_t.metodologia == 2006) & (cba_t.canasta == "cba") & (cba_t.region == "Montevideo")].set_index("fecha").valor
+g06, g17 = c06["2025-04-01"] / c06["2016-01-01"], c17.loc["2025-04-01", "Montevideo"] / c17.loc["2016-01-01", "Montevideo"]
+ok(abs(g06 / g17 - 1) < 0.01, f"CBA Montevideo ene-2016 a abr-2025: metodología 2006 ×{g06:.3f} vs 2017 ×{g17:.3f} (dentro de 1 %)")
+# --- A) IPC de alimentos: informe técnico del IPC de octubre 2026 (Alimentos +1,05 %, Carne +1,73 % en el mes)
+d01 = div[div.division == "01"].set_index("fecha").indice
+carne = p22[p22.codigo == "0112"].drop_duplicates("fecha").set_index("fecha").indice
+ok(round((d01["2026-10-01"] / d01["2026-09-01"] - 1) * 100, 2) == 1.05 and round((carne["2026-10-01"] / carne["2026-09-01"] - 1) * 100, 2) == 1.73,
+   "IPC oct-2026: Alimentos +1,05 % y Carne +1,73 % en el mes = informe técnico del INE")
+
+ruta_c = os.path.join(RAIZ, "web", "public", "data", "canasta.json")
+if not os.path.exists(ruta_c):
+    ok(False, "falta canasta.json (correr scripts/exportar_web.py)")
+else:
+    C = json.load(open(ruta_c, encoding="utf-8"))
+    cc = C["cifras"]["cba"]
+    f_u = pd.Timestamp(cc["ultimo_mes"] + "-01")
+    sm_ = smn.sort_values("fecha_vigencia").set_index("fecha_vigencia").importe_pesos_uy
+    smv = lambda f: float(sm_[sm_.index <= f].iloc[-1])
+    H_ = cc["horas_mes_supuesto"]
+    for k_, reg_ in (("mvd", "Montevideo"), ("int", "Interior")):
+        v_ = c17.loc[f_u, reg_]
+        rec = {"cba": v_, "pct_smn": v_ / smv(f_u) * 100, "horas_smn": v_ / (smv(f_u) / H_),
+               "var12_pct": (v_ / c17.loc[f_u - pd.DateOffset(months=12), reg_] - 1) * 100}
+        w12 = c17.loc[f_u - pd.DateOffset(months=11):f_u, reg_]
+        w0 = c17[c17.index.year == cc["anio_base"]][reg_]
+        s12 = pd.Series([smv(f) for f in w12.index], index=w12.index)
+        s0 = pd.Series([smv(f) for f in w0.index], index=w0.index)
+        rec["pct_smn_reciente"] = w12.mean() / s12.mean() * 100
+        rec["pct_smn_base"] = w0.mean() / s0.mean() * 100
+        rec["cba_real_var_pct"] = ((w12 / I.reindex(w12.index)).mean() / (w0 / I.reindex(w0.index)).mean() - 1) * 100
+        dif = max(abs(rec[x] - cc[k_][x]) for x in rec)
+        ok(dif < 1e-6, f"Canasta web {reg_} {cc['ultimo_mes']}: ${v_:.0f}, {rec['pct_smn']:.1f} % del SMN, {rec['horas_smn']:.1f} h = recálculo (dif. {dif:.1e})")
+    ok(cc["smn"] == smv(f_u) == 25383, f"Canasta web: salario mínimo de {cc['ultimo_mes']} = $25.383 (Decreto 319/025)")
+    serie_ok = all(abs(r_["mvd"] - c17.loc[pd.Timestamp(r_["mes"] + "-01"), "Montevideo"]) < 1e-5 and
+                   abs(r_["int"] - c17.loc[pd.Timestamp(r_["mes"] + "-01"), "Interior"]) < 1e-5 and r_["smn"] == smv(pd.Timestamp(r_["mes"] + "-01"))
+                   for r_ in C["cba"])
+    ok(serie_ok and len(C["cba"]) == len(c17), f"Canasta web: serie de {len(C['cba'])} meses = planilla del INE y salario mínimo vigente")
+    # Poder de compra en comida: recálculo desde IPC por división, IPC general y salario real oficial
+    al_r = (d01 / I).dropna()
+    sr_ = ims.set_index("fecha").salario_real     # (R se reutiliza como radio terrestre en la sección del mapa)
+    mm_ = al_r.index[al_r.index.isin(sr_.dropna().index)]
+    fu = mm_[-1]
+    u12 = mm_[(mm_ > fu - pd.DateOffset(months=12))]
+    dmax = 0.0
+    for a_, x_ in C["cifras"]["ipc"]["comparaciones"].items():
+        ya_ = mm_[mm_.year == int(a_)]
+        ra, rs = al_r[u12].mean() / al_r[ya_].mean(), sr_[u12].mean() / sr_[ya_].mean()
+        dmax = max(dmax, abs((ra - 1) * 100 - x_["alimentos_real_var_pct"]), abs((rs - 1) * 100 - x_["salario_real_var_pct"]),
+                   abs((rs / ra - 1) * 100 - x_["poder_compra_var_pct"]))
+    pc = C["cifras"]["ipc"]["comparaciones"]
+    ok(dmax < 1e-6 and C["cifras"]["ipc"]["ultimo_mes"] == f"{fu:%Y-%m}",
+       f"Canasta web: comida real y poder de compra vs {', '.join(pc)} = recálculo (2011: comida real {pc['2011']['alimentos_real_var_pct']:+.2f} %, "
+       f"poder de compra {pc['2011']['poder_compra_var_pct']:+.2f} %)")
+    D_ = C["cifras"]["doc"]
+    ok(D_["fuera_del_hogar"] == {"Montevideo": CUADRO_41[-1][2], "Interior": CUADRO_41[-1][3]}
+       and D_["alcohol"] == {"Montevideo": CUADRO_41[-2][2], "Interior": CUADRO_41[-2][3]} and D_["kcal_dia"] == 2217,
+       "Canasta web: ponderadores citados (comidas fuera del hogar, alcohol) y 2.217 kcal = metodología 2017")
+
 print()
 if FALLAS:
     print(f"FALLARON {len(FALLAS)} chequeos.")

@@ -600,7 +600,135 @@ def alquiler():
               f"poder de compra en alquiler {c['poder_compra_var_pct']:+.2f} %  (pico del alquiler real: {pico})")
 
 
+# ------------------------------------------------------------------ Capítulo 04: canasta
+# Dos fuentes del INE que miden cosas distintas y no se mezclan:
+#  1) IPC división 01 "Alimentos y bebidas no alcohólicas" (dic-2010 en adelante): cuánto cambian los
+#     precios de la comida. Alimentos real = IPC 01 ÷ IPC general.
+#  2) Canasta Básica Alimentaria (CBA) per cápita, metodología 2017 (ene-2016 en adelante), en pesos: el
+#     valor de la línea de indigencia. Montevideo e Interior. La planilla de la metodología 2006 NO se usa en
+#     la página (otra canasta); solo sirve de control en chequeos.py.
+# El SIPC (precios por comercio y marca, MEF) queda fuera de la página: ver METODOLOGIA.md.
+ANIOS_ALIM = (2011, 2020)      # IPC por división desde dic-2010: 2011 es el primer año completo
+ANIO_CBA = 2016                # primer año completo de la CBA metodología 2017
+# Datos de la metodología 2017 del INE (Cuadro 4.1, ponderadores de mayo 2017, % del valor de la CBA).
+# Texto citado en la página; chequeos.py controla que la suma de los 19 ponderadores dé 100.
+CBA_PESOS_DOC = {"fuera_del_hogar": {"Montevideo": 10.296, "Interior": 11.247},
+                 "alcohol": {"Montevideo": 1.986, "Interior": 1.205},
+                 "kcal_dia": 2217, "productos_lista": 130, "valor_mayo_2017": {"Montevideo": 3369, "Interior": 2904}}
+URL_MET_POBREZA = ("https://www5.ine.gub.uy/documents/Demograf%C3%ADayEESS/PDF/ECH/Pobreza/"
+                   "Metodolog%C3%ADa%202017%20final%20v140525.pdf")
+
+
+def canasta():
+    div = leer("ipc_division", ["fecha"])
+    ipc = leer("ipc_general", ["fecha"]).set_index("fecha").indice
+    tims = leer("ims_nominal_real", ["fecha"]).set_index("fecha")
+    smn = leer("salario_minimo", ["fecha_vigencia"]).set_index("fecha_vigencia").importe_pesos_uy.sort_index()
+    cb = leer("canasta_basica_ine", ["fecha"])
+    cb = cb[(cb.metodologia == 2017) & (cb.canasta == "cba")].pivot(index="fecha", columns="region", values="valor")
+    assert not cb.isna().any().any() and len(pd.date_range(cb.index[0], cb.index[-1], freq="MS")) == len(cb)
+
+    # ---------------------------------------------------------------- 1) IPC alimentos vs salario real
+    ia = div[div.division.astype(int) == 1].set_index("fecha").indice     # el CSV se lee con "01" como número
+    meses = ia.index[ia.index.isin(tims.index) & ia.index.isin(ipc.index)]
+    assert len(pd.date_range(meses[0], meses[-1], freq="MS")) == len(meses)
+    ultimo = meses[-1]
+    df = pd.DataFrame({"ipc_alimentos": ia[meses], "ipc": ipc[meses], "salario_real": tims.salario_real[meses],
+                       "ims_nominal": tims.ims_nominal[meses], "nota": tims.nota[meses]})
+    df["alimentos_real"] = df.ipc_alimentos / df.ipc
+    u12 = df.loc[ultimo - pd.DateOffset(months=11):ultimo]
+    assert len(u12) == 12
+    anual = df[["alimentos_real", "salario_real"]].groupby(df.index.year).agg(["mean", "count"])
+
+    def prom(col, anio):
+        assert anual.loc[anio, (col, "count")] == 12, f"{col} {anio} incompleto"
+        return anual.loc[anio, (col, "mean")]
+
+    comparaciones = {}
+    for a in ANIOS_ALIM:           # cociente de promedios, igual que los capítulos anteriores
+        r_al = u12.alimentos_real.mean() / prom("alimentos_real", a)
+        r_sr = u12.salario_real.mean() / prom("salario_real", a)
+        comparaciones[str(a)] = {"alimentos_real_var_pct": (r_al - 1) * 100, "salario_real_var_pct": (r_sr - 1) * 100,
+                                 "poder_compra_var_pct": (r_sr / r_al - 1) * 100}
+    completos = anual[anual[("alimentos_real", "count")] == 12][("alimentos_real", "mean")]
+    va = df.ipc_alimentos.pct_change().dropna() * 100
+    ajustes = {**ajustes_salariales(df.ims_nominal), "alimentos_var_media": float(va.mean())}
+
+    # ---------------------------------------------------------------- 2) CBA en pesos y en salarios mínimos
+    smn_mes = pd.Series([float(smn[smn.index <= f].iloc[-1]) for f in cb.index], index=cb.index)
+    cba = pd.DataFrame({"mvd": cb["Montevideo"], "int": cb["Interior"], "smn": smn_mes, "ipc": ipc.reindex(cb.index)})
+    assert not cba.ipc.isna().any()
+    f_cba = cba.index[-1]
+    c12 = cba.loc[f_cba - pd.DateOffset(months=11):f_cba]
+    c0 = cba[cba.index.year == ANIO_CBA]
+    assert len(c12) == 12 and len(c0) == 12
+    a12 = cba.loc[f_cba - pd.DateOffset(months=12)]
+    ult = cba.loc[f_cba]
+    reg = {}
+    for k in ("mvd", "int"):
+        reg[k] = {
+            "cba": float(ult[k]), "pct_smn": float(ult[k] / ult.smn * 100),
+            "horas_smn": float(ult[k] / (ult.smn / HORAS_MES)),
+            "var12_pct": float((ult[k] / a12[k] - 1) * 100),
+            # cociente de promedios: CBA promedio ÷ salario mínimo promedio, últimos 12 meses vs ANIO_CBA
+            "pct_smn_reciente": float(c12[k].mean() / c12.smn.mean() * 100),
+            "pct_smn_base": float(c0[k].mean() / c0.smn.mean() * 100),
+            # CBA real (÷ IPC general): si la comida básica se encareció más o menos que el resto
+            "cba_real_var_pct": float(((c12[k] / c12.ipc).mean() / (c0[k] / c0.ipc).mean() - 1) * 100),
+        }
+    ipc_var12 = float((ult.ipc / a12.ipc - 1) * 100)
+
+    cifras = {
+        "ipc": {"ultimo_mes": ultimo.strftime("%Y-%m"),
+                "ventana_reciente": {"desde": u12.index[0].strftime("%Y-%m"), "hasta": ultimo.strftime("%Y-%m")},
+                "comparaciones": comparaciones, "anio_pico_alimentos_real": int(completos.idxmax()),
+                "anio_min_alimentos_real": int(completos.idxmin()), "ajustes": ajustes,
+                "definicion_periodos": "cociente de promedios"},
+        "cba": {"ultimo_mes": f_cba.strftime("%Y-%m"), "mes_12_antes": (f_cba - pd.DateOffset(months=12)).strftime("%Y-%m"),
+                "anio_base": ANIO_CBA, "desde": cba.index[0].strftime("%Y-%m"),
+                "ventana_reciente": {"desde": c12.index[0].strftime("%Y-%m"), "hasta": f_cba.strftime("%Y-%m")},
+                "smn": float(ult.smn), "horas_mes_supuesto": HORAS_MES, "ipc_var12_pct": ipc_var12, **reg},
+        "doc": CBA_PESOS_DOC,
+    }
+
+    log = log_descargas()
+    salida = {
+        "meta": {
+            "generado": dt.date.today().isoformat(),
+            "fuentes": [
+                fuente(log, "INE_CBA_LP_LI_percapita_metodologia2017_desde2016.xls", "INE",
+                       "Líneas de pobreza e indigencia per cápita, Montevideo e Interior, metodología 2017"),
+                fuente(log, "IPC_por_division_Pais_desde2010_base2022.xlsx", "INE",
+                       "IPC por división, base octubre 2022 (Alimentos y bebidas no alcohólicas)"),
+            ],
+            "metodologia_url": URL_MET_POBREZA,
+            "ipc_base_actual": IPC_BASE,
+        },
+        "cifras": cifras,
+        "ipc": [{"mes": f.strftime("%Y-%m"), "ipc_alimentos": sig(r.ipc_alimentos), "ipc": sig(r.ipc), "ims_nominal": sig(r.ims_nominal),
+                 "alimentos_real": sig(r.alimentos_real), "salario_real": sig(r.salario_real),
+                 **({"nota": r.nota} if isinstance(r.nota, str) else {})} for f, r in df.iterrows()],
+        "cba": [{"mes": f.strftime("%Y-%m"), "mvd": sig(r.mvd), "int": sig(r["int"]), "smn": float(r.smn)} for f, r in cba.iterrows()],
+    }
+    ruta = os.path.join(SALIDA, "canasta.json")
+    with open(ruta, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(salida, f, ensure_ascii=False, separators=(",", ":"), default=float)
+        f.write("\n")
+    print(f"Escrito {os.path.relpath(ruta, RAIZ)} ({os.path.getsize(ruta) / 1024:.0f} KB)")
+    c = cifras["cba"]
+    for k, n in (("mvd", "Montevideo"), ("int", "Interior")):
+        r = c[k]
+        print(f"  CBA {n} {c['ultimo_mes']}: ${r['cba']:.2f} = {r['pct_smn']:.2f} % del SMN (${c['smn']:.0f}) = {r['horas_smn']:.1f} h; "
+              f"var 12m {r['var12_pct']:+.2f} % (IPC {ipc_var12:+.2f} %); % SMN {ANIO_CBA} {r['pct_smn_base']:.2f} -> "
+              f"{r['pct_smn_reciente']:.2f}; CBA real {r['cba_real_var_pct']:+.2f} %")
+    for a, x in comparaciones.items():
+        print(f"  IPC vs {a}: alimentos real {x['alimentos_real_var_pct']:+.2f} %, salario real {x['salario_real_var_pct']:+.2f} %, "
+              f"poder de compra en alimentos {x['poder_compra_var_pct']:+.2f} %")
+    print(f"  Alimentos real: pico {cifras['ipc']['anio_pico_alimentos_real']}, mínimo {cifras['ipc']['anio_min_alimentos_real']}; ajustes {ajustes}")
+
+
 if __name__ == "__main__":
     main()
     nafta()
     alquiler()
+    canasta()

@@ -458,6 +458,48 @@ def departamentos_geo():
     return {"type": "FeatureCollection", "crs": g["crs"], "features": feats}
 
 
+# ---------------------------------------------------------------- Canasta básica (INE, líneas de pobreza)
+# Dos planillas del INE con metodologías distintas: NO se empalman (columna `metodologia`).
+#  - 2017 (ene-2016 en adelante): Montevideo e Interior; CBNA y CBT separadas para inquilinos y no inquilinos.
+#  - 2006 (ene-2001 a abr-2025): Montevideo, Interior urbano e Interior rural; una sola CBNA y CBT.
+# Valores per cápita, pesos corrientes. Cada fila es el mes de los PRECIOS (verificado contra el IPC por
+# clase; ver METODOLOGIA.md: el informe de pobreza rotula por mes de encuesta, un mes después).
+CBA_PLANILLAS = {
+    "2017": ("INE_CBA_LP_LI_percapita_metodologia2017_desde2016.xls",
+             {1: ("Montevideo", "cba"), 2: ("Montevideo", "cbna_inquilinos"), 3: ("Montevideo", "cbna_no_inquilinos"),
+              4: ("Montevideo", "cbt_inquilinos"), 5: ("Montevideo", "cbt_no_inquilinos"),
+              7: ("Interior", "cba"), 8: ("Interior", "cbna_inquilinos"), 9: ("Interior", "cbna_no_inquilinos"),
+              10: ("Interior", "cbt_inquilinos"), 11: ("Interior", "cbt_no_inquilinos")},
+             {(3, 1): "Montevideo", (3, 7): "Interior", (4, 1): "CBA (1)", (4, 2): "CBNA (2)", (5, 2): "inquilinos",
+              (5, 3): "no inquilinos", (4, 4): "CBT (4)", (4, 7): "CBA (1)"}),
+    "2006": ("INE_CBA_LP_LI_percapita_metodologia2006_2001-2025.xls",
+             {1: ("Montevideo", "cba"), 2: ("Montevideo", "cbna"), 3: ("Montevideo", "cbt"),
+              5: ("Interior urbano", "cba"), 6: ("Interior urbano", "cbna"), 7: ("Interior urbano", "cbt"),
+              9: ("Interior rural", "cba"), 10: ("Interior rural", "cbna"), 11: ("Interior rural", "cbt")},
+             {(4, 1): "Montevideo", (4, 5): "Interior Urbano", (4, 9): "Interior Rural", (5, 1): "CBA (LI)",
+              (5, 2): "CBNA", (5, 3): "CBT (LP)", (5, 5): "CBA (LI)", (5, 9): "CBA (LI)"}),
+}
+
+
+def canasta_basica():
+    filas = []
+    for met, (archivo, cols, encabezado) in CBA_PLANILLAS.items():
+        d = pd.read_excel(ruta("03_Canasta_Super_SIPC", archivo), header=None)
+        for (i, j), txt in encabezado.items():      # el encabezado tiene que ser el esperado
+            assert str(d.iat[i, j]).strip() == txt, f"{archivo}: encabezado ({i},{j}) = {d.iat[i, j]!r}, se esperaba {txt!r}"
+        b = d[d[0].map(es_fecha)].copy()
+        b[0] = pd.to_datetime(b[0])
+        assert meses_continuos(b[0]) and not b[0].duplicated().any()
+        for j, (region, canasta) in cols.items():
+            v = b[j].map(lambda x: None if str(x).strip() == ".." else num(x))
+            for f, x in zip(b[0], v):
+                filas.append({"fecha": f, "metodologia": met, "region": region, "canasta": canasta, "valor": x,
+                              "nota": "" if x is not None and not pd.isna(x) else "sin dato en la planilla del INE (..)"})
+    t = pd.DataFrame(filas).sort_values(["metodologia", "region", "canasta", "fecha"]).reset_index(drop=True)
+    assert not t.duplicated(["fecha", "metodologia", "region", "canasta"]).any()
+    return t
+
+
 def main():
     os.makedirs(SALIDA, exist_ok=True)
     print("Limpiando bases -> 10_datos_limpios/")
@@ -477,6 +519,7 @@ def main():
     guardar(alquileres(), "alquileres.csv")
     guardar(censo_poblacion(), "censo_poblacion.csv")
     guardar(censo_hogares_tenencia(), "censo_hogares_tenencia.csv")
+    guardar(canasta_basica(), "canasta_basica_ine.csv")
     geo = departamentos_geo()
     with open(os.path.join(SALIDA, "departamentos.geojson"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(geo, f, ensure_ascii=False, separators=(",", ":"))

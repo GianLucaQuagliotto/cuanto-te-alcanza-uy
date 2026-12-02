@@ -1,7 +1,9 @@
-# Precios del súper (SIPC, MEF) — pendiente
+# Canasta (INE) y precios del súper (SIPC, MEF)
 
-Portal oficial: https://www.precios.gub.uy (Sistema de Información de Precios al Consumidor).
-Reportes mensuales con planillas: https://www.gub.uy/ministerio-economia-finanzas/comunicacion/noticias/reporte-mensual-del-sistema-informacion-precios-consumidor-setiembre-2025
+Todo se baja con `scripts/descargar_datos.py`.
 
-Falta confirmar cuánta historia de precios se puede bajar. Hasta entonces, el capítulo del súper se puede
-apoyar en la división "Alimentos y bebidas" del IPC (carpeta `01_Precios_IPC`).
+- **Canasta Básica Alimentaria del INE** (`INE_CBA_LP_LI_…xls`): metodología 2017 (desde 2016, la que usa la página) y 2006 (2001-2025, solo control). No se unen.
+- **SIPC** (Sistema de Información de Precios al Consumidor, MEF): catálogo de datos abiertos, Licencia de Datos Abiertos – Uruguay.
+  Se bajan solo los archivos chicos (productos, comercios, nota metodológica) y la planilla del reporte mensual de setiembre 2026.
+  Los precios diarios por comercio (~1,5 GB por año, 2007-2026) no se bajan: pendiente de decisión.
+  Conjuntos: https://catalogodatos.gub.uy (buscar "Sistema de Información de Precios al Consumidor").

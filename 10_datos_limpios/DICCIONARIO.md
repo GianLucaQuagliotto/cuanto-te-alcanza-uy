@@ -114,3 +114,15 @@ Fuente: `06_Censo_2023/Censo2023_viviendas_por_area_y_tenencia.xlsx` (Cuadro 1).
 ## departamentos.geojson — IDE Uruguay, límites departamentales (datos del 21/06/2019)
 Un polígono por departamento (lon/lat, WGS84). Propiedades: `codigo_depto` (código INE 01-19), `departamento` (con tildes), `nombre_original` (como viene en el archivo, sin tildes), `hueco_cerrado_m` (metros entre el primer y el último punto del contorno original, que se cerró: Montevideo 1, Durazno 7, Rocha 20; el resto 0), `fecha_datos`.
 El original trae contornos (MultiLineString), no polígonos. Fuente: `11_Mapas_IDE/Limites_departamentales_IDE.geojson`.
+
+## canasta_basica_ine.csv — INE, líneas de pobreza e indigencia per cápita (dos metodologías)
+| Columna | Unidad / descripción |
+|---|---|
+| fecha | mes de los **precios** (AAAA-MM-01). El informe de pobreza del INE rotula estos valores un mes después (mes de la encuesta) |
+| metodologia | `2017` (01/2016 – 10/2026) o `2006` (01/2001 – 04/2025). **No se pueden unir**: son canastas distintas |
+| region | 2017: Montevideo, Interior · 2006: Montevideo, Interior urbano, Interior rural |
+| canasta | `cba` (Canasta Básica Alimentaria = línea de indigencia) · `cbna_inquilinos`, `cbna_no_inquilinos` (no alimentaria) · `cbt_inquilinos`, `cbt_no_inquilinos` (total = línea de pobreza); en 2006 una sola `cbna` y `cbt` |
+| valor | pesos uruguayos corrientes por persona por mes |
+| nota | vacía, o "sin dato en la planilla del INE (..)" (Interior rural 2001-2005) |
+La CBA de un hogar de n personas es `n × cba` (metodología 2017 del INE); la CBNA y la CBT de un hogar llevan escalas de equivalencia y **no** se obtienen multiplicando por n.
+Fuente: `03_Canasta_Super_SIPC/INE_CBA_LP_LI_percapita_metodologia2017_desde2016.xls` y `…_metodologia2006_2001-2025.xls`.

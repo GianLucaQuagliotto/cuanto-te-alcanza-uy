@@ -62,6 +62,27 @@ add(c, "IMS_indice_general_desde1968.xls", ims + "Base Julio 2008=100/IMS C1 Gra
 add(c, "SALARIO_MINIMO_NACIONAL_historico.xls", ims + "Salario Mínimo Nacional.xls")
 add(c + "/documentos", "IMS_nota_metodologica_base2008.pdf", INE + "Estadísticaseconómicas/PDF/IMS/IMS - NOTA METODOLOGICA.pdf")
 
+# --------------------------------------------------------- 03 Canasta (INE: CBA; MEF: SIPC)
+c = "03_Canasta_Super_SIPC"
+pob = INE + "DemografíayEESS/SERIES Y OTROS/ECH/Series históricas/Pobreza/"
+add(c, "INE_CBA_LP_LI_percapita_metodologia2017_desde2016.xls", pob + "CBA_LP_LI M2017.xls")
+add(c, "INE_CBA_LP_LI_percapita_metodologia2006_2001-2025.xls", pob + "CBA_LP_LI M.xls")
+# Segundo camino: Cuadro 3 del informe de pobreza del INE (valores mensuales publicados de la CBA)
+add(c + "/documentos", "INE_informe_pobreza_primer_semestre_2026.html",
+    INE + "DemografíayEESS/HTML/ECH/Pobreza/2026/Informe Pobreza_Monetaria_ primer semestre 2026.html")
+add(c + "/documentos", "INE_pobreza_metodologia_2017.pdf",
+    INE + "DemografíayEESS/PDF/ECH/Pobreza/Metodología 2017 final v140525.pdf")
+# SIPC (MEF, Defensa del Consumidor). Licencia de Datos Abiertos - Uruguay (catalogodatos.gub.uy).
+# Los precios diarios por comercio (~1,5 GB por año) NO se bajan acá: ver 00_LEEME.md.
+sipc = "https://catalogodatos.gub.uy/dataset/c2edcd30-8a99-45da-b208-b76056de430e/resource/"
+add(c, "SIPC_2026_productos.csv", sipc + "03e4e104-5a4a-4597-988f-7ba6df749ff8/download/productos.csv")
+add(c, "SIPC_2026_establecimientos.csv", sipc + "26a1743a-2a63-4712-a220-a5a19879e748/download/establecimiento.csv")
+add(c + "/documentos", "SIPC_nota_metodologica.odt",
+    sipc + "e787e8af-d70c-4c24-94ef-68251abf5cb4/download/documentacion-bases-de-datos.odt")
+# Reporte mensual del SIPC (MEF): precio promedio del mes por presentacion. Setiembre 2026 (publicado 6/10/2026).
+mef = "https://www.gub.uy/ministerio-economia-finanzas/sites/ministerio-economia-finanzas/files/documentos/noticias/"
+add(c, "SIPC_MEF_reporte_mensual_precios_2026-09.xlsx", mef + "precios_setiembre_2026.xlsx")
+
 # --------------------------------------------------------- 04 Combustibles (URSEA)
 c = "04_Combustibles"
 cat = "https://catalogodatos.gub.uy/dataset/af74758a-2175-4b93-9847-4386a17aee00/resource/"
