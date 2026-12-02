@@ -500,9 +500,23 @@ def alquiler():
                               "en_smn_fin": cerr[-1]["en_smn"], "contratos_fin": cerr[-1]["contratos"]},
                   "abierta": {"desde": abie[0]["mes"], "hasta": abie[-1]["mes"], "contratos_ini": abie[0]["contratos"]},
                   # Cobertura declarada por el INE en sus boletines (texto, no cálculo):
-                  "cobertura": {"cerrada": "SGA y ANDA: un 33,5 % de los contratos de alquiler de vivienda",
-                                "abierta": "con las nuevas fuentes, un 55,4 % del mercado (primer semestre 2025)"}},
+                  # (boletín de julio 2026, "Datos metodológicos"; estimación del INE con la ECH)
+                  "cobertura": {"cerrada": "alrededor del 33,5 % de los contratos de alquiler de vivienda",
+                                "abierta": "alrededor del 55,4 % del mercado en el primer semestre de 2025"}},
     }
+
+    # Control del mapa: área de cada polígono (simplificado) vs superficie del Censo 2023 (fórmula esférica).
+    geo_web = mapa_web()
+    sup = leer("censo_poblacion", []).assign(codigo_depto=lambda d: d.codigo_depto.map(lambda c: f"{int(c):02d}")).set_index("codigo_depto").area_km2
+
+    def area_km2(r):
+        rad = 3.141592653589793 / 180
+        import math
+        return abs(sum((x2 - x1) * rad * (2 + math.sin(y1 * rad) + math.sin(y2 * rad))
+                       for (x1, y1), (x2, y2) in zip(r, r[1:]))) * 6371007.2 ** 2 / 2 / 1e6
+    dif_area = max(abs(area_km2(f["geometry"]["coordinates"][0]) / sup[f["properties"]["codigo_depto"]] - 1) * 100
+                   for f in geo_web["features"])
+    assert dif_area < 3.5, f"un polígono difiere {dif_area:.1f} % de la superficie del Censo"
 
     log = log_descargas()
     salida = {
@@ -525,7 +539,9 @@ def alquiler():
                        "Límites departamentales (escala 1:50.000, datos del 21/06/2019)"),
             ],
             "boletines": [{"mes": m, "serie": s, "url": URL_BOLETIN + p} for m, s, p in BOLETINES_ALQ],
-            "geo": {"tolerancia_grados": GEO_TOLERANCIA, "decimales": GEO_DECIMALES},
+            "geo": {"tolerancia_grados": GEO_TOLERANCIA, "decimales": GEO_DECIMALES,
+                    "dif_area_max_pct": dif_area},
+            "ipc_base_actual": IPC_BASE,       # mes del cambio de canasta del IPC (y del rubro alquiler)
         },
         "cifras": cifras,
         "ipc": [{"mes": f.strftime("%Y-%m"), "ipc_alquiler": sig(r.ipc_alquiler), "ipc": sig(r.ipc),
@@ -534,7 +550,7 @@ def alquiler():
         "panel": panel,
         "departamentos": deptos,
     }
-    for nombre, obj in (("alquiler.json", salida), ("departamentos.geojson", mapa_web())):
+    for nombre, obj in (("alquiler.json", salida), ("departamentos.geojson", geo_web)):
         ruta = os.path.join(SALIDA, nombre)
         with open(ruta, "w", encoding="utf-8", newline="\n") as f:
             json.dump(obj, f, ensure_ascii=False, separators=(",", ":"), default=float)

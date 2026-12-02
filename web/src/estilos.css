@@ -200,3 +200,35 @@ thead th { position: sticky; top: 0; background: var(--fondo-suave); font-weight
   .cifra:nth-child(3) { padding-left: 0; }
   .control--tiempo { min-width: 100%; }
 }
+
+/* ---------- capítulo 03: alquiler y mapa */
+.subtitulo { font: 600 clamp(20px, 2.2vw, 24px)/1.25 var(--serif); margin: 48px 0 16px; max-width: 40ch; }
+.mapa__grilla { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+.lienzo--mapa svg { display: block; }
+.depto { stroke: var(--blanco); stroke-width: 1; cursor: pointer; transition: opacity 0.15s; }
+.depto:hover, .depto.depto--foco { stroke: var(--marino); stroke-width: 2; }
+.depto:focus-visible { outline: none; stroke: var(--azul); stroke-width: 3; }
+.depto.depto--elegido { stroke: var(--marino); stroke-width: 3; }
+.leyenda-mapa { display: grid; gap: 4px; max-width: 320px; margin-top: 8px; font-size: 13px; color: var(--texto-2); }
+.leyenda-mapa__titulo { font-weight: 600; color: var(--marino); }
+.leyenda-mapa__barra { height: 10px; border: 1px solid var(--celeste-claro); }
+.leyenda-mapa__ext { display: flex; justify-content: space-between; }
+.leyenda-mapa__nota { font-size: 12px; }
+.ficha { background: var(--blanco); border: 1px solid var(--celeste-claro); border-top: 3px solid var(--azul); padding: 16px 20px; margin-bottom: 16px; min-height: 180px; }
+.ficha p { margin: 0 0 8px; font-size: 15px; }
+.ficha__nombre { font: 600 20px/1.2 var(--serif); }
+.ficha__grande { color: var(--texto-2); }
+.ficha__grande strong { font: 600 32px/1 var(--sans); color: var(--marino); margin-right: 4px; }
+.ranking ol { list-style: none; margin: 0; padding: 0; }
+.ranking button {
+  width: 100%; display: grid; grid-template-columns: 8.5em 1fr 5.2em; gap: 8px; align-items: center;
+  background: none; border: 0; padding: 3px 4px; font: 400 13px/1.3 var(--sans); color: var(--marino); text-align: left; cursor: pointer;
+}
+.ranking button:hover, .ranking button[aria-pressed="true"] { background: var(--celeste-claro); }
+.rk__barra { height: 10px; background: var(--fondo-suave); }
+.rk__barra span { display: block; height: 100%; }
+.rk__valor { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .mapa__grilla { grid-template-columns: 1fr; gap: 16px; }
+  .ficha { min-height: 0; }
+}

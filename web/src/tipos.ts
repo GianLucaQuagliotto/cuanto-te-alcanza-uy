@@ -81,3 +81,56 @@ export interface DatosSalario {
   };
   series: Fila[];
 }
+
+// Estructura de web/public/data/alquiler.json (lo genera scripts/exportar_web.py).
+export interface FilaAlquilerIpc {
+  mes: string;
+  ipc_alquiler: number; // índice "alquiler" del IPC, base oct-2022 = 100 (empalme del INE)
+  ipc: number; // IPC general, base oct-2022 = 100
+  alquiler_real: number; // ipc_alquiler ÷ ipc (la web lo lleva a año base = 100)
+  salario_real: number; // índice oficial INE (el del capítulo 01)
+  nota?: string;
+}
+export interface FilaPanel {
+  serie: "cerrada" | "abierta"; // NO comparables entre sí: nunca se unen
+  mes: string;
+  precio: number; // $ corrientes por mes
+  contratos: number;
+  smn: number; // salario mínimo vigente ese mes ($)
+  en_smn: number; // precio ÷ smn
+}
+export interface DeptoAlquiler {
+  codigo_depto: string; // "00" = total país
+  departamento: string;
+  precio: number;
+  contratos: number;
+  participacion_pct: number;
+  en_smn: number;
+  precio_var12_pct: number;
+}
+export interface DatosAlquiler {
+  meta: {
+    generado: string; fuentes: Fuente[]; boletines: { mes: string; serie: string; url: string }[];
+    geo: { tolerancia_grados: number; decimales: number; dif_area_max_pct: number }; ipc_base_actual: string;
+  };
+  cifras: {
+    ipc: {
+      ultimo_mes: string;
+      ventana_reciente: { desde: string; hasta: string };
+      comparaciones: Record<string, { alquiler_real_var_pct: number; salario_real_var_pct: number; poder_compra_var_pct: number }>;
+      anio_pico_alquiler_real: number;
+      anios_base: number[];
+      definicion_periodos: string;
+    };
+    panel: {
+      ultimo_mes: string; mes_12_antes: string; smn_en_ultimo_mes: number; precio_total: number;
+      contratos_total: number; en_smn_total: number; precio_var12_pct_total: number;
+      cerrada: { desde: string; hasta: string; en_smn_ini: number; en_smn_fin: number; contratos_fin: number };
+      abierta: { desde: string; hasta: string; contratos_ini: number };
+      cobertura: { cerrada: string; abierta: string };
+    };
+  };
+  ipc: FilaAlquilerIpc[];
+  panel: FilaPanel[];
+  departamentos: DeptoAlquiler[];
+}

@@ -494,6 +494,8 @@ else:
     peor = max(difs, key=lambda k: abs(difs[k]))
     ok(max(abs(v_) for v_ in difs.values()) < 3.5,
        f"Mapa: área de cada polígono vs superficie del Censo 2023 dentro de ±3,5 % (peor: {peor}, {difs[peor]:+.2f} %)")
+    ok(abs(A["meta"]["geo"]["dif_area_max_pct"] - abs(difs[peor])) < 1e-6,
+       f"Mapa: la diferencia máxima de área que muestra la página ({A['meta']['geo']['dif_area_max_pct']:.2f} %) = recálculo")
 
 print()
 if FALLAS:

@@ -16,7 +16,7 @@
           <ol class="nav__caps">
             <li><a href="#salario"><span class="num">01</span> Salario real</a></li>
             <li><a href="#nafta"><span class="num">02</span> Nafta</a></li>
-            <li><span class="pronto" title="En preparación"><span class="num">03</span> Alquiler y vivienda</span></li>
+            <li><a href="#alquiler"><span class="num">03</span> Alquiler y vivienda</a></li>
             <li><span class="pronto" title="En preparación"><span class="num">04</span> Canasta</span></li>
             <li><a href="#limites"><span class="num">05</span> Límites</a></li>
             <li><a href="#metodologia">Metodología</a></li>
@@ -33,7 +33,7 @@
           <h1 class="portada__titulo">¿Rendía más la plata antes que ahora?</h1>
           <p class="portada__bajada">
             Salarios y precios en Uruguay, medidos solo con datos oficiales. Compara lo que subieron los sueldos
-            con lo que subieron los precios y con lo que cuesta la nafta. Alquiler y canasta del súper, en
+            con lo que subieron los precios y con lo que cuestan la nafta y el alquiler. Canasta del súper, en
             preparación.
           </p>
           <dl class="cifras" id="cifras-portada"></dl>
@@ -177,6 +177,98 @@
         </div>
       </section>
 
+      <!-- 03 Alquiler y vivienda -->
+      <section id="alquiler" class="capitulo" aria-labelledby="alquiler-titulo">
+        <div class="ancho">
+          <p class="capitulo__num"><span>03</span> Alquiler y vivienda</p>
+          <h2 id="alquiler-titulo" class="titular"></h2>
+          <p class="bajada" id="alquiler-bajada"></p>
+
+          <h3 class="subtitulo">Cuánto subieron los alquileres frente a los sueldos</h3>
+          <figure class="grafico" id="graf-alq-ipc">
+            <div class="controles">
+              <label class="control">
+                <span>Qué mirar</span>
+                <select id="sel-alq-ipc">
+                  <option value="real" selected>Alquiler real y salario real</option>
+                  <option value="poder">Poder de compra del salario en alquiler</option>
+                </select>
+              </label>
+              <div class="control control--tiempo">
+                <button type="button" id="btn-play-alq" class="boton" aria-pressed="false">
+                  <span aria-hidden="true" class="boton__icono">▶</span> <span class="boton__texto">Reproducir</span>
+                </button>
+                <label class="tiempo">
+                  <span class="sr">Año hasta el que se dibuja</span>
+                  <input type="range" id="rango-alq" />
+                  <output id="salida-alq" for="rango-alq"></output>
+                </label>
+              </div>
+            </div>
+            <div class="lienzo" id="lienzo-alq-ipc"></div>
+            <figcaption>
+              <p class="leyenda-nota" id="alq-ipc-nota"></p>
+              <p class="fuente" id="alq-ipc-fuente"></p>
+            </figcaption>
+          </figure>
+          <div class="texto"><p id="alq-ipc-texto"></p></div>
+
+          <h3 class="subtitulo">Cuánto se paga hoy: el panel de alquileres del INE</h3>
+          <figure class="grafico" id="graf-alq-panel">
+            <div class="controles">
+              <label class="control">
+                <span>Medir en</span>
+                <select id="sel-alq-panel">
+                  <option value="smn" selected>Porcentaje de un salario mínimo</option>
+                  <option value="pesos">Pesos de cada mes</option>
+                </select>
+              </label>
+            </div>
+            <p class="rotulo-serie" id="alq-panel-rotulo"></p>
+            <div class="lienzo" id="lienzo-alq-panel"></div>
+            <figcaption>
+              <p class="fuente" id="alq-panel-fuente"></p>
+            </figcaption>
+          </figure>
+          <div class="texto"><p id="alq-panel-texto"></p></div>
+
+          <h3 class="subtitulo">Por departamento</h3>
+          <figure class="grafico mapa" id="graf-mapa">
+            <div class="controles">
+              <label class="control">
+                <span>Qué mirar</span>
+                <select id="sel-mapa">
+                  <option value="precio" selected>Alquiler promedio ($)</option>
+                  <option value="en_smn">Alquiler en salarios mínimos</option>
+                  <option value="contratos">Contratos vigentes</option>
+                  <option value="var12">Variación del precio en un año</option>
+                </select>
+              </label>
+            </div>
+            <div class="mapa__grilla">
+              <div>
+                <div class="lienzo lienzo--mapa" id="lienzo-mapa"></div>
+                <div class="leyenda-mapa" id="mapa-leyenda"></div>
+              </div>
+              <div class="mapa__lado">
+                <div class="ficha" id="mapa-ficha" aria-live="polite"></div>
+                <div class="ranking" id="mapa-ranking" role="group" aria-label="Departamentos ordenados"></div>
+              </div>
+            </div>
+            <figcaption>
+              <p class="fuente" id="mapa-fuente"></p>
+              <div class="acciones">
+                <details class="tabla-datos">
+                  <summary>Ver datos en tabla</summary>
+                  <div class="tabla-datos__caja" id="tabla-alquiler" tabindex="0" role="region" aria-label="Alquileres por departamento"></div>
+                </details>
+                <button type="button" class="boton boton--sec" id="btn-csv-alquiler">Descargar CSV</button>
+              </div>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
       <!-- 05 Límites -->
       <section id="limites" class="capitulo" aria-labelledby="limites-titulo">
         <div class="ancho">
@@ -201,6 +293,7 @@
             <li id="limite-smn-desde"></li>
             <li id="limite-marcados"></li>
             <li id="limite-nafta"></li>
+            <li id="limite-alquiler"></li>
             <li>
               <strong>Describir no es explicar.</strong> Los gráficos muestran cómo cambiaron salarios y precios,
               no por qué cambiaron.
@@ -217,6 +310,7 @@
           <div class="texto">
             <p id="metodo-calculos"></p>
             <p id="metodo-nafta"></p>
+            <p id="metodo-alquiler"></p>
           </div>
           <div class="tabla-fuentes" role="region" aria-label="Fuentes" tabindex="0">
             <table>
@@ -233,7 +327,7 @@
     <footer class="pie">
       <div class="ancho pie__in">
         <p class="pie__autor" id="pie-autor"></p>
-        <p class="fuente">Datos oficiales del Instituto Nacional de Estadística (INE) y de ANCAP. Elaboración propia.</p>
+        <p class="fuente">Datos oficiales del Instituto Nacional de Estadística (INE), ANCAP e IDE Uruguay. Elaboración propia.</p>
       </div>
     </footer>
 
