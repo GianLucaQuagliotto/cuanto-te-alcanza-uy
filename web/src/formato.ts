@@ -21,6 +21,8 @@ export const sig = (v: number) =>
 export const mes = (m: string) => `${MESES[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}`;
 /** "2026-10" -> "octubre de 2026" */
 export const mesLargo = (m: string) => `${MESES_LARGOS[+m.slice(5, 7) - 1]} de ${m.slice(0, 4)}`;
+/** 7 -> "julio" */
+export const nombreMes = (m: number) => MESES_LARGOS[m - 1];
 /** "2026-12-01" -> "1/12/2026" */
 export const dia = (d: string) => `${+d.slice(8, 10)}/${+d.slice(5, 7)}/${d.slice(0, 4)}`;
 

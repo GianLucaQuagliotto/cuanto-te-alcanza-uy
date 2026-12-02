@@ -473,6 +473,30 @@ else:
     v_ipc = (rec[pd.Timestamp(cz.index[-1] + "-01")] / rec[pd.Timestamp(cz.index[0] + "-01")] - 1) * 100
     ok(abs(v_panel - v_ipc) < 5, f"Alquiler: serie cerrada {v_panel:+.1f} % vs índice del IPC {v_ipc:+.1f} % ({cz.index[0]} a {cz.index[-1]}), dif. < 5 puntos")
 
+    # --- pocos contratos, saltos mensuales y corrección de set-2025
+    umb = A["cifras"]["panel"]["umbral_pocos_contratos"]
+    ok(all(d["pocos"] == (d["codigo_depto"] != "00" and d["contratos"] < umb) for d in A["departamentos"]),
+       f"Alquiler web: marca de pocos contratos (< {umb}) en {sum(d['pocos'] for d in A['departamentos'])} departamentos")
+    piv = alq[alq.serie == "abierta"].pivot(index="fecha", columns="codigo_depto", values="precio_promedio").sort_index()
+    sal = (piv / piv.shift(1) - 1).abs().max() * 100
+    ok(all(abs(d["max_salto_pct"] - sal[d["codigo_depto"]]) < 1e-9 for d in A["departamentos"]),
+       "Alquiler web: mayor variación mensual de cada departamento = recálculo")
+    ab4 = alq[(alq.serie == "abierta") & (alq.codigo_depto == "00") & (alq.fecha == "2026-04-01")].iloc[0]
+    ok((ab4.precio_promedio, ab4.contratos_vigentes) != (22432, 143989),
+       f"Alquileres abierta abr-2026: el archivo (${ab4.precio_promedio:.0f}, {ab4.contratos_vigentes:.0f}) ya no es el del boletín de abril "
+       f"($22432, 143989), anterior a la corrección de set-2025 (documentado)")
+    # --- saltos anuales del poder de compra: variación media por mes del año (salarios en pesos e índice de alquiler)
+    aj = A["cifras"]["ipc"]["ajustes"]
+    imsn = ims.set_index("fecha").ims_nominal.reindex(fa.index)
+    vi = (imsn / imsn.shift(1) - 1).dropna() * 100
+    va = (rec.reindex(fa.index) / rec.reindex(fa.index).shift(1) - 1).dropna() * 100
+    pm = vi.groupby(vi.index.month).mean()
+    top = list(pm.sort_values(ascending=False).index[:2])
+    ok(top == aj["meses_ajuste"] and all(abs(pm[m] - v_) < 1e-9 for m, v_ in zip(top, aj["ims_var_media_meses_ajuste"]))
+       and abs(pm.drop(top).max() - aj["ims_var_media_otros_max"]) < 1e-9 and abs(va.mean() - aj["alquiler_var_media"]) < 1e-9,
+       f"Alquiler web: ajustes salariales en los meses {top} ({pm[top[0]]:.2f} % y {pm[top[1]]:.2f} %; resto ≤ {pm.drop(top).max():.2f} %), "
+       f"alquiler {va.mean():.2f} % por mes = recálculo")
+
     # --- mapa: 19 polígonos, códigos INE, anillos cerrados en sentido horario, áreas vs Censo
     G = json.load(open(ruta_g, encoding="utf-8"))
     cods = sorted(f["properties"]["codigo_depto"] for f in G["features"])

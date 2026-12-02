@@ -366,6 +366,9 @@ def nafta():
 #     recortada al 95 %, desde set-2025). Cobertura y método distintos: nunca se empalman ni se
 #     comparan entre sí; cada una se compara solo consigo misma.
 ANIOS_ALQ = (2011, 2020)       # el índice arranca en dic-2010: 2011 es el primer año completo
+# Departamentos con "pocos contratos" en el mapa: los 12 con menos de 1.000 (el siguiente, Salto, tiene
+# ~2.000). En la serie desde set-2025 sus promedios saltan hasta ~1,9 % en un mes; los demás, hasta ~1,2 %.
+POCOS_CONTRATOS = 1000
 GEO_TOLERANCIA = 0.003         # grados (~300 m): simplificación del mapa; a la escala de la página 1 px ≈ 0,01°
 GEO_DECIMALES = 4              # ~10 m
 BOLETINES_ALQ = [              # boletines técnicos del INE usados para verificar (cifras en chequeos.py)
@@ -436,7 +439,7 @@ def alquiler():
     assert len(pd.date_range(meses[0], meses[-1], freq="MS")) == len(meses)
     ultimo = meses[-1]
     df = pd.DataFrame({"ipc_alquiler": ia[meses], "ipc": ipc[meses], "salario_real": tims.salario_real[meses],
-                       "nota": tims.nota[meses]})
+                       "ims_nominal": tims.ims_nominal[meses], "nota": tims.nota[meses]})
     df["alquiler_real"] = df.ipc_alquiler / df.ipc          # en unidades de IPC; la web lo pasa a año base = 100
     u12 = df.loc[ultimo - pd.DateOffset(months=11):ultimo]
     assert len(u12) == 12
@@ -456,6 +459,18 @@ def alquiler():
     # Año de máximo del alquiler real (promedio anual, años completos): describe la trayectoria.
     completos = anual[anual[("alquiler_real", "count")] == 12][("alquiler_real", "mean")]
     pico = int(completos.idxmax())
+    # Por qué el poder de compra salta una vez por año: variación mensual promedio, por mes del año, de los
+    # salarios en pesos (IMS nominal) y del índice de alquiler, en todo el período del gráfico.
+    var = df[["ims_nominal", "ipc_alquiler"]].pct_change().dropna() * 100
+    por_mes = var.groupby(var.index.month).mean()
+    meses_ajuste = [int(m) for m in por_mes.ims_nominal.sort_values(ascending=False).index[:2]]
+    otros = por_mes.ims_nominal.drop(meses_ajuste)
+    ajustes = {"desde": var.index[0].strftime("%Y-%m"), "hasta": var.index[-1].strftime("%Y-%m"),
+               "meses_ajuste": meses_ajuste,
+               "ims_var_media_meses_ajuste": [float(por_mes.ims_nominal[m]) for m in meses_ajuste],
+               "ims_var_media_otros_max": float(otros.max()),
+               "alquiler_var_media": float(var.ipc_alquiler.mean()),
+               "alquiler_meses_suba_pct": float((var.ipc_alquiler > 0).mean() * 100)}
 
     # ---------------------------------------------------------------- 2) panel del INE
     smn_mes = lambda f: float(smn[smn.index <= f].iloc[-1])
@@ -477,23 +492,27 @@ def alquiler():
     f_ant = f_ult - pd.DateOffset(months=12)
     assert (ab.fecha == f_ant).any(), "la serie abierta no tiene 12 meses atrás"
     sm_ult = smn_mes(f_ult)
+    # Mayor variación mensual del precio (en valor absoluto) de cada departamento en la serie desde set-2025.
+    saltos = ab.pivot(index="fecha", columns="departamento", values="precio_promedio").pct_change().abs().max() * 100
     u = ab[ab.fecha == f_ult].set_index("codigo_depto")
     a12 = ab[ab.fecha == f_ant].set_index("codigo_depto")
     total_contratos = u.loc["00", "contratos_vigentes"]
     deptos = [{"codigo_depto": c, "departamento": r.departamento, "precio": float(r.precio_promedio),
                "contratos": int(r.contratos_vigentes), "participacion_pct": float(r.contratos_vigentes / total_contratos * 100),
                "en_smn": float(r.precio_promedio / sm_ult),
-               "precio_var12_pct": float((r.precio_promedio / a12.loc[c, "precio_promedio"] - 1) * 100)}
+               "precio_var12_pct": float((r.precio_promedio / a12.loc[c, "precio_promedio"] - 1) * 100),
+               "pocos": bool(c != "00" and r.contratos_vigentes < POCOS_CONTRATOS),
+               "max_salto_pct": float(saltos[r.departamento])}
               for c, r in u.iterrows()]
 
     cifras = {
         "ipc": {"ultimo_mes": ultimo.strftime("%Y-%m"),
                 "ventana_reciente": {"desde": u12.index[0].strftime("%Y-%m"), "hasta": ultimo.strftime("%Y-%m")},
-                "comparaciones": comparaciones, "anio_pico_alquiler_real": pico,
+                "comparaciones": comparaciones, "anio_pico_alquiler_real": pico, "ajustes": ajustes,
                 "anios_base": [int(a) for a in completos.index],
                 "definicion_periodos": "cociente de promedios"},
         "panel": {"ultimo_mes": f_ult.strftime("%Y-%m"), "mes_12_antes": f_ant.strftime("%Y-%m"),
-                  "smn_en_ultimo_mes": sm_ult, "precio_total": float(u.loc["00", "precio_promedio"]),
+                  "smn_en_ultimo_mes": sm_ult, "umbral_pocos_contratos": POCOS_CONTRATOS, "precio_total": float(u.loc["00", "precio_promedio"]),
                   "contratos_total": int(total_contratos), "en_smn_total": float(u.loc["00", "precio_promedio"] / sm_ult),
                   "precio_var12_pct_total": float((u.loc["00", "precio_promedio"] / a12.loc["00", "precio_promedio"] - 1) * 100),
                   "cerrada": {"desde": cerr[0]["mes"], "hasta": cerr[-1]["mes"], "en_smn_ini": cerr[0]["en_smn"],
@@ -502,7 +521,8 @@ def alquiler():
                   # Cobertura declarada por el INE en sus boletines (texto, no cálculo):
                   # (boletín de julio 2026, "Datos metodológicos"; estimación del INE con la ECH)
                   "cobertura": {"cerrada": "alrededor del 33,5 % de los contratos de alquiler de vivienda",
-                                "abierta": "alrededor del 55,4 % del mercado en el primer semestre de 2025"}},
+                                "abierta": "alrededor del 55,4 % del mercado en el primer semestre de 2025",
+                                "aseguradoras": "Mapfre, Porto Seguros y Sancor Seguros"}},
     }
 
     # Control del mapa: área de cada polígono (simplificado) vs superficie del Censo 2023 (fórmula esférica).
@@ -544,7 +564,7 @@ def alquiler():
             "ipc_base_actual": IPC_BASE,       # mes del cambio de canasta del IPC (y del rubro alquiler)
         },
         "cifras": cifras,
-        "ipc": [{"mes": f.strftime("%Y-%m"), "ipc_alquiler": sig(r.ipc_alquiler), "ipc": sig(r.ipc),
+        "ipc": [{"mes": f.strftime("%Y-%m"), "ipc_alquiler": sig(r.ipc_alquiler), "ipc": sig(r.ipc), "ims_nominal": sig(r.ims_nominal),
                  "alquiler_real": sig(r.alquiler_real), "salario_real": sig(r.salario_real),
                  **({"nota": r.nota} if isinstance(r.nota, str) else {})} for f, r in df.iterrows()],
         "panel": panel,
@@ -557,6 +577,8 @@ def alquiler():
             f.write("\n")
         print(f"Escrito {os.path.relpath(ruta, RAIZ)} ({os.path.getsize(ruta) / 1024:.0f} KB)")
     p = cifras["panel"]
+    print(f"  Ajustes: {ajustes}")
+    print(f"  Pocos contratos (<{POCOS_CONTRATOS}): " + ", ".join(f"{d['departamento']} {d['contratos']} (salto máx. {d['max_salto_pct']:.2f} %)" for d in deptos if d["pocos"]))
     print(f"  Panel (abierta) {p['ultimo_mes']}: ${p['precio_total']:.0f} = {p['en_smn_total']:.3f} salarios mínimos "
           f"(SMN ${p['smn_en_ultimo_mes']:.0f}); var 12 meses {p['precio_var12_pct_total']:+.2f} %")
     print(f"  Cerrada: {p['cerrada']['desde']} {p['cerrada']['en_smn_ini']:.3f} -> {p['cerrada']['hasta']} {p['cerrada']['en_smn_fin']:.3f} SMN")

@@ -218,6 +218,8 @@ thead th { position: sticky; top: 0; background: var(--fondo-suave); font-weight
 .ficha p { margin: 0 0 8px; font-size: 15px; }
 .ficha__nombre { font: 600 20px/1.2 var(--serif); }
 .ficha__grande { color: var(--texto-2); }
+.ficha__contratos strong { font-weight: 600; }
+.ficha__aviso { font-size: 14px; color: var(--marino); background: var(--celeste-claro); border-left: 3px solid var(--azul); padding: 6px 10px; }
 .ficha__grande strong { font: 600 32px/1 var(--sans); color: var(--marino); margin-right: 4px; }
 .ranking ol { list-style: none; margin: 0; padding: 0; }
 .ranking button {

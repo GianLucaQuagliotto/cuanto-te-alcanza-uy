@@ -107,6 +107,8 @@ export interface DeptoAlquiler {
   participacion_pct: number;
   en_smn: number;
   precio_var12_pct: number;
+  pocos: boolean; // menos de cifras.panel.umbral_pocos_contratos
+  max_salto_pct: number; // mayor variación mensual del precio desde set-2025
 }
 export interface DatosAlquiler {
   meta: {
@@ -119,15 +121,17 @@ export interface DatosAlquiler {
       ventana_reciente: { desde: string; hasta: string };
       comparaciones: Record<string, { alquiler_real_var_pct: number; salario_real_var_pct: number; poder_compra_var_pct: number }>;
       anio_pico_alquiler_real: number;
+      ajustes: { desde: string; hasta: string; meses_ajuste: number[]; ims_var_media_meses_ajuste: number[];
+        ims_var_media_otros_max: number; alquiler_var_media: number; alquiler_meses_suba_pct: number };
       anios_base: number[];
       definicion_periodos: string;
     };
     panel: {
-      ultimo_mes: string; mes_12_antes: string; smn_en_ultimo_mes: number; precio_total: number;
+      ultimo_mes: string; mes_12_antes: string; smn_en_ultimo_mes: number; umbral_pocos_contratos: number; precio_total: number;
       contratos_total: number; en_smn_total: number; precio_var12_pct_total: number;
       cerrada: { desde: string; hasta: string; en_smn_ini: number; en_smn_fin: number; contratos_fin: number };
       abierta: { desde: string; hasta: string; contratos_ini: number };
-      cobertura: { cerrada: string; abierta: string };
+      cobertura: { cerrada: string; abierta: string; aseguradoras: string };
     };
   };
   ipc: FilaAlquilerIpc[];

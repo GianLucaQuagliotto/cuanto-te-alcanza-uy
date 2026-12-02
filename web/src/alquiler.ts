@@ -3,7 +3,7 @@
 // precios) y el panel de alquileres vigentes del INE (pesos), con sus series cerrada y abierta
 // dibujadas por separado: no se empalman ni se comparan entre sí.
 import { mean } from "d3-array";
-import { dia, indice, mes, mesLargo, pct, pctSigno, pesos } from "./formato";
+import { dia, indice, mes, mesLargo, nombreMes, pct, pctSigno, pesos } from "./formato";
 import { graficoLineas, type ConfigLineas } from "./grafico_lineas";
 import { mapaDepartamentos, type MetricaMapa } from "./mapa";
 import { tablaYCsv, type Columna } from "./tabla";
@@ -31,10 +31,11 @@ export async function capituloAlquiler() {
 
   // ---- titular y bajada
   $("alquiler-titulo").textContent =
-    `El alquiler promedio fue de ${pesos(p.precio_total)} en ${mesLargo(p.ultimo_mes)}: el ${delSmn(p.en_smn_total)} de un salario mínimo`;
+    `Un alquiler con garantía registrada promedió ${pesos(p.precio_total)} en ${mesLargo(p.ultimo_mes)}: el ${delSmn(p.en_smn_total)} de un salario mínimo`;
   $("alquiler-bajada").textContent =
-    `Es el precio promedio de los ${entero(p.contratos_total)} contratos vigentes que registra el INE, frente al salario mínimo ` +
-    `nacional de ${pesos(p.smn_en_ultimo_mes)}. A más largo plazo, según el IPC, en los últimos 12 meses (${ventana}) los alquileres ` +
+    `Es el promedio del panel del INE de contratos vigentes con garantía (${entero(p.contratos_total)} contratos con garantía del SGA, ` +
+    `de ANDA o de las aseguradoras ${p.cobertura.aseguradoras}), no el de todo el mercado: según el INE, cubre ${p.cobertura.abierta}. ` +
+    `Se compara con el salario mínimo nacional de ${pesos(p.smn_en_ultimo_mes)}. A más largo plazo, según el IPC, en los últimos 12 meses (${ventana}) los alquileres ` +
     `costaron ${pct(c1.alquiler_real_var_pct)} ${masMenos(c1.alquiler_real_var_pct)} que en ${A1} descontada la inflación, mientras ` +
     `el salario real ${c1.salario_real_var_pct >= 0 ? "subió" : "bajó"} ${pct(c1.salario_real_var_pct)}: con el salario promedio se paga ` +
     `${pct(c1.poder_compra_var_pct)} ${masMenos(c1.poder_compra_var_pct)} alquiler que en ${A1}.`;
@@ -69,6 +70,12 @@ export async function capituloAlquiler() {
   }, configIpc(selIpc.value));
   $("alq-ipc-nota").textContent = notasIpc[selIpc.value];
   selIpc.addEventListener("change", () => { gIpc.actualizar(configIpc(selIpc.value)); $("alq-ipc-nota").textContent = notasIpc[selIpc.value]; });
+  const aj = ci.ajustes;
+  $("alq-ipc-saltos").textContent =
+    `Por qué la línea salta una vez por año: entre ${mes(aj.desde)} y ${mes(aj.hasta)}, los salarios en pesos subieron en promedio ` +
+    `${pct(aj.ims_var_media_meses_ajuste[0])} en ${nombreMes(aj.meses_ajuste[0])} y ${pct(aj.ims_var_media_meses_ajuste[1])} en ` +
+    `${nombreMes(aj.meses_ajuste[1])}, y como máximo ${pct(aj.ims_var_media_otros_max)} en los demás meses, mientras el índice de alquiler ` +
+    `subió en promedio ${pct(aj.alquiler_var_media)} por mes. Por eso el salario gana terreno de golpe en los meses de ajuste y lo va perdiendo de a poco hasta el siguiente.`;
   $("alq-ipc-texto").textContent =
     `El alquiler real llegó a su máximo en ${ci.anio_pico_alquiler_real} y después bajó. Frente a ${A2}, en los últimos 12 meses los alquileres ` +
     `costaron ${pct(c2.alquiler_real_var_pct)} ${masMenos(c2.alquiler_real_var_pct)} descontada la inflación y el salario promedio paga ` +
@@ -87,7 +94,7 @@ export async function capituloAlquiler() {
     eje: vista === "smn" ? "% de un salario mínimo" : "$ por mes (pesos de cada mes)",
     fmt: vista === "smn" ? (v) => pct(v, 0) : pesos, fmtEje: vista === "smn" ? (v) => entero(v) : (v) => entero(v),
     desdeCero: true,
-    descripcion: "Gráfico de líneas: alquiler promedio de los contratos vigentes, dos series del INE que no se unen.",
+    descripcion: "Gráfico de líneas: alquiler promedio de los contratos vigentes con garantía, dos series del INE que no se unen.",
     extraTooltip: (m) => {
       const fs = datos.panel.filter((f) => f.mes === m);
       return fs.map((f) => `<p class="tt-chico">${NOMBRE_SERIE[f.serie]}: ${pesos(f.precio)}, ${entero(f.contratos)} contratos</p>`).join("") +
@@ -100,14 +107,15 @@ export async function capituloAlquiler() {
   $("alq-panel-rotulo").textContent =
     `Dos series del INE que no se pueden unir. La serie cerrada (${mes(p.cerrada.desde)} a ${mes(p.cerrada.hasta)}) cubre las garantías ` +
     `del Servicio de Garantía de Alquileres y de ANDA, ${p.cobertura.cerrada} según el INE. La serie que empieza en ` +
-    `${mes(p.abierta.desde)} suma fuentes nuevas, con las que llega a ${p.cobertura.abierta}, y calcula el precio como media recortada. Por eso, en los meses ` +
+    `${mes(p.abierta.desde)} suma las garantías de las aseguradoras ${p.cobertura.aseguradoras}, con las que llega a ${p.cobertura.abierta}, ` +
+    `y calcula el precio como media recortada. Por eso, en los meses ` +
     `que se superponen, la segunda tiene más contratos y otro precio. Cada una se compara solo consigo misma.`;
   $("alq-panel-texto").textContent =
     `En la serie cerrada, el alquiler promedio pasó de ser el ${delSmn(p.cerrada.en_smn_ini)} de un salario mínimo en ${mesLargo(p.cerrada.desde)} ` +
     `al ${delSmn(p.cerrada.en_smn_fin)} en ${mesLargo(p.cerrada.hasta)}. En la serie nueva, entre ${mesLargo(p.mes_12_antes)} y ` +
     `${mesLargo(p.ultimo_mes)} el precio promedio ${p.precio_var12_pct_total >= 0 ? "subió" : "bajó"} ${pct(p.precio_var12_pct_total)} en pesos.`;
   $("alq-panel-fuente").textContent =
-    `Fuente: INE, alquileres vigentes por departamento, precio promedio y cantidad de contratos (consultado el ${consultado}); ` +
+    `Fuente: INE, alquileres vigentes con garantía por departamento, precio promedio y cantidad de contratos (consultado el ${consultado}); ` +
     `INE, Salario Mínimo Nacional. Porcentaje del salario mínimo: elaboración propia.`;
 
   // ---- 3) mapa por departamento (último mes de la serie nueva)
@@ -121,10 +129,10 @@ export async function capituloAlquiler() {
   const ficha = (d: DeptoAlquiler) => `
     <p class="ficha__nombre">${d.departamento}</p>
     <p class="ficha__grande"><strong>${pesos(d.precio)}</strong> por mes</p>
-    <p>Alquiler promedio de ${entero(d.contratos)} contratos vigentes en ${mesLargo(p.ultimo_mes)}${d.codigo_depto !== "00" ? ` (${pct(d.participacion_pct)} de los del país)` : ""}.
-      Equivale al <strong>${delSmn(d.en_smn)}</strong> de un salario mínimo.</p>
-    <p>Frente a ${mesLargo(p.mes_12_antes)}, el precio ${d.precio_var12_pct >= 0 ? "subió" : "bajó"} ${pct(d.precio_var12_pct)} en pesos.</p>
-    ${d.contratos < 1000 ? `<p class="calc__nota">Promedio de pocos contratos: puede variar bastante de un mes a otro.</p>` : ""}`;
+    <p class="ficha__contratos"><strong>${entero(d.contratos)}</strong> contratos vigentes con garantía${d.codigo_depto !== "00" ? ` (${pct(d.participacion_pct)} de los del país)` : ""}</p>
+    ${d.pocos ? `<p class="ficha__aviso">Pocos contratos (menos de ${entero(p.umbral_pocos_contratos)}): el promedio es menos estable. Desde ${mes(p.abierta.desde)} llegó a moverse ${pct(d.max_salto_pct)} en un solo mes.</p>` : ""}
+    <p>Alquiler promedio en ${mesLargo(p.ultimo_mes)}. Equivale al <strong>${delSmn(d.en_smn)}</strong> de un salario mínimo.</p>
+    <p>Frente a ${mesLargo(p.mes_12_antes)}, el precio ${d.precio_var12_pct >= 0 ? "subió" : "bajó"} ${pct(d.precio_var12_pct)} en pesos.</p>`;
   mapaDepartamentos(geo, datos.departamentos, {
     lienzo: $("lienzo-mapa"), ranking: $("mapa-ranking"), ficha: $("mapa-ficha"), leyenda: $("mapa-leyenda"),
     tooltip: $("tooltip"), selMetrica: $<HTMLSelectElement>("sel-mapa"), metricas,
@@ -132,14 +140,15 @@ export async function capituloAlquiler() {
     textoTotal: ficha(total) + `<p class="calc__nota">Tocá o elegí un departamento para ver su ficha.</p>`,
   });
   $("mapa-fuente").textContent =
-    `Fuente: INE, alquileres vigentes por departamento, ${mes(p.ultimo_mes)} (serie desde set 2025); límites: IDE Uruguay, ` +
+    `Fuente: INE, alquileres vigentes con garantía por departamento, ${mes(p.ultimo_mes)} (serie desde set 2025); límites: IDE Uruguay, ` +
     `escala 1:50.000. Porcentaje del salario mínimo y variación: elaboración propia.`;
 
   // ---- tabla y CSV (por departamento, último mes)
   const cols: Columna<DeptoAlquiler>[] = [
     ["Departamento", (d) => d.departamento, (d) => d.departamento],
     [`Alquiler promedio ${mes(p.ultimo_mes)} ($)`, (d) => pesos(d.precio), (d) => d.precio],
-    ["Contratos vigentes", (d) => entero(d.contratos), (d) => d.contratos],
+    ["Contratos vigentes con garantía", (d) => entero(d.contratos), (d) => d.contratos],
+    [`Menos de ${entero(p.umbral_pocos_contratos)} contratos`, (d) => (d.pocos ? "Sí" : ""), (d) => (d.pocos ? "si" : "")],
     ["% de los contratos del país", (d) => pct(d.participacion_pct), (d) => d.participacion_pct],
     ["% de un salario mínimo", (d) => delSmn(d.en_smn), (d) => d.en_smn * 100],
     [`Variación del precio desde ${mes(p.mes_12_antes)}`, (d) => pctSigno(d.precio_var12_pct), (d) => d.precio_var12_pct],
@@ -151,7 +160,7 @@ export async function capituloAlquiler() {
     `<strong>Alquiler: no es todo el mercado.</strong> El panel del INE sale de registros de garantías de alquiler, no de todos los ` +
     `contratos: según el INE, ${p.cobertura.cerrada} en la serie cerrada y ${p.cobertura.abierta} en la nueva. Son contratos <em>vigentes</em>, ` +
     `firmados en distintos años, así que su promedio va por detrás de lo que se pide hoy por un alquiler nuevo. Las dos series no se ` +
-    `unen. Los departamentos con pocos contratos tienen promedios más inestables. El índice de alquiler del IPC mide cuánto cambian ` +
+    `unen. Los departamentos con menos de ${entero(p.umbral_pocos_contratos)} contratos tienen promedios menos estables y se marcan en el mapa. El índice de alquiler del IPC mide cuánto cambian ` +
     `los precios, no su nivel; en ${mesLargo(meta.ipc_base_actual)} el INE cambió la canasta y la definición del rubro, y la serie se encadena ` +
     `con el mismo método que usa el INE para el IPC general.`;
   $("metodo-alquiler").innerHTML =
