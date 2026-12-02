@@ -283,6 +283,10 @@ def _grupo_combustible(nombre):
     return "nafta"
 
 
+FECHA_NUEVO_PESO = "1975-07-01"
+FECHA_PESO_URUGUAYO = "1993-03-01"
+
+
 def pvp_combustibles():
     f = ruta("04_Combustibles", "ANCAP_historico_precios_venta_al_publico_1974-2026.html")
     with open(f, "rb") as fh:
@@ -308,15 +312,18 @@ def pvp_combustibles():
     assert not t.duplicated(["fecha_vigencia", "producto_original"]).any()
     t["grupo"] = t.producto_original.map(_grupo_combustible)
     t["precio_moneda_original"] = t.texto_original.map(num)
-    # Moneda según el salto ÷1000 observado en los datos (fechas exactas de la reforma: [sin verificar])
+    # Moneda según las normas (texto leído en IMPO, ver METODOLOGIA):
+    #   nuevo peso = $ 1.000 desde el 1/7/1975 (Decreto-Ley 14.316, art. 1);
+    #   peso uruguayo = N$ 1.000 desde el 1/3/1993 (Ley 16.226, art. 498; Decreto 636/992, art. 1).
     t["moneda_original"] = "pesos uruguayos"
-    t.loc[t.fecha_vigencia <= "1992-11-14", "moneda_original"] = "nuevos pesos"
-    t.loc[t.fecha_vigencia <= "1975-04-10", "moneda_original"] = "pesos (anteriores a 1975)"
+    t.loc[t.fecha_vigencia < FECHA_PESO_URUGUAYO, "moneda_original"] = "nuevos pesos"
+    t.loc[t.fecha_vigencia < FECHA_NUEVO_PESO, "moneda_original"] = "pesos (anteriores a 1975)"
     factor = t.moneda_original.map({"pesos uruguayos": 1, "nuevos pesos": 1e-3, "pesos (anteriores a 1975)": 1e-6})
     t["precio_pesos_uy"] = t.precio_moneda_original * factor
-    t["conversion_verificada"] = t.moneda_original == "pesos uruguayos"
+    t["conversion_verificada"] = True
     t["nota"] = ""
-    t.loc[~t.conversion_verificada, "nota"] = "[sin verificar] conversión ÷1000 por cada cambio de moneda (falta norma BCU/IMPO)"
+    t.loc[t.moneda_original != "pesos uruguayos", "nota"] = (
+        "convertido a pesos uruguayos: ÷1000 por cada cambio de moneda (DL 14.316 y Ley 16.226)")
     # Valor ilegible: "1 80,00" (Común, 03/10/1990). Vecinos: 1040 (set) y 1310 (dic); Super ese día 1280.
     m = (t.texto_original == "1 80,00")
     t.loc[m, ["precio_moneda_original", "precio_pesos_uy"]] = float("nan")

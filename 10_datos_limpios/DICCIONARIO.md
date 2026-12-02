@@ -72,10 +72,10 @@ Fuente: `02_Salarios_IMS_y_Minimo/SALARIO_MINIMO_NACIONAL_historico.xls`.
 | grupo | nafta / gasoil / queroseno / supergas (agrupación amplia; la equivalencia fina entre productos de distintas eras queda para la Fase 3) |
 | producto_original | nombre tal como lo publica ANCAP |
 | texto_original | celda tal cual (coma decimal) |
-| moneda_original | pesos (anteriores a 1975) / nuevos pesos / pesos uruguayos |
+| moneda_original | pesos (anteriores a 1975) / nuevos pesos / pesos uruguayos, según las fechas legales: nuevo peso desde 1/7/1975 (DL 14.316) y peso uruguayo desde 1/3/1993 (Ley 16.226 y Decreto 636/992) |
 | precio_moneda_original | precio por litro (supergás: por kg) en la moneda de su época |
 | precio_pesos_uy | **cálculo propio**: convertido a pesos uruguayos (÷1000 por cada cambio de moneda) |
-| conversion_verificada | False hasta confirmar las normas de cambio de moneda **[sin verificar]** |
+| conversion_verificada | True: conversión verificada con el texto de las normas en IMPO (1/12/2026) |
 | nota | explica conversiones y el valor ilegible de oct-1990 |
 Incluye impuestos; el IVA del gasoil y del supergás cambió en 2007 (nota de ANCAP). Unidad del supergás **[sin verificar]**: la página no la indica.
 Fuente: `04_Combustibles/ANCAP_historico_precios_venta_al_publico_1974-2026.html`.
