@@ -111,6 +111,19 @@ export interface DeptoAlquiler {
   precio_var12_pct: number;
   pocos: boolean; // menos de cifras.panel.umbral_pocos_contratos
   max_salto_pct: number; // mayor variación mensual del precio desde set-2025
+  // Censo 2023 (una sola foto, 31/5/2023). Tenencia: % de hogares particulares (ponderados).
+  // Desocupadas: % de viviendas particulares (recuento sin ponderar; el INE no pondera viviendas).
+  pct_inquilinos: number;
+  pct_propietarios: number;
+  pct_desocupadas: number;
+  censo: CensoDepto;
+}
+export interface CensoDepto {
+  hogares: number;
+  pct_tenencia: { propietario: number; inquilino: number; cooperativa: number; ocupante: number; sin_dato: number };
+  viviendas: number;
+  ocupadas_ausentes: number;
+  desocupadas: { uso_temporal: number; alquiler_venta: number; construccion: number; ruinosa: number; vacante: number; ignorado: number };
 }
 export interface DatosAlquiler {
   meta: {

@@ -538,6 +538,27 @@ else:
     ok(abs(A["meta"]["geo"]["dif_area_max_pct"] - abs(difs[peor])) < 1e-6,
        f"Mapa: la diferencia máxima de área que muestra la página ({A['meta']['geo']['dif_area_max_pct']:.2f} %) = recálculo")
 
+    # --- Censo 2023 en el mapa (agregados de los microdatos; el recálculo completo desde los microdatos
+    #     está en scripts/verificar_censo_microdatos.py). Acá: totales del país vs tabulado publicado del INE.
+    dep_c = [d for d in A["departamentos"] if d["codigo_depto"] != "00"]
+    tot_c = next(d for d in A["departamentos"] if d["codigo_depto"] == "00")
+    pub = T[(T.area == "Total") & (T.categoria_vivienda == "Total")].set_index("tenencia").hogares
+    hog_dep = sum(d["censo"]["hogares"] for d in dep_c)
+    inq_dep = sum(d["censo"]["hogares"] * d["censo"]["pct_tenencia"]["inquilino"] / 100 for d in dep_c)
+    pro_dep = sum(d["censo"]["hogares"] * d["censo"]["pct_tenencia"]["propietario"] / 100 for d in dep_c)
+    ok(abs(hog_dep - pub["Total"]) <= 19 and abs(inq_dep - pub["Inquilino o arrendatario"]) < 20
+       and abs(pro_dep - pub["Propietario"]) < 20,
+       f"Censo web: suma de los 19 deptos = tabulado INE (hogares {hog_dep:,} vs {pub['Total']:,.0f}; inquilinos "
+       f"{inq_dep:,.0f} vs {pub['Inquilino o arrendatario']:,.0f}; propietarios {pro_dep:,.0f} vs {pub['Propietario']:,.0f}; redondeo)")
+    ok(all(abs(sum(d["censo"]["pct_tenencia"].values()) - 100) < 1e-9 for d in A["departamentos"]),
+       "Censo web: en cada departamento las tenencias suman 100 %")
+    desoc_dep = sum(sum(d["censo"]["desocupadas"].values()) for d in dep_c)
+    ok(sum(d["censo"]["viviendas"] for d in dep_c) == tot_c["censo"]["viviendas"] == 1_646_618 and desoc_dep == 315_114,
+       "Censo web: viviendas particulares 1.646.618 y desocupadas 315.114 = documento de microdatos del INE (Cuadro 3)")
+    ok(all(abs(d["pct_desocupadas"] - sum(d["censo"]["desocupadas"].values()) / d["censo"]["viviendas"] * 100) < 1e-9
+           and abs(d["pct_inquilinos"] - d["censo"]["pct_tenencia"]["inquilino"]) < 1e-12 for d in A["departamentos"]),
+       "Censo web: porcentajes del mapa = recálculo desde los conteos")
+
 print("\nG) Canasta")
 cba_t = leer("canasta_basica_ine.csv", ["fecha"])
 c17 = cba_t[(cba_t.metodologia == 2017) & (cba_t.canasta == "cba")].pivot(index="fecha", columns="region", values="valor")

@@ -14,6 +14,7 @@ const entero = (v: number) => new Intl.NumberFormat("es-UY", { maximumFractionDi
 const delSmn = (v: number) => pct(v * 100, 0); // 0,887 -> "89 %"
 const masMenos = (v: number) => (v >= 0 ? "más" : "menos");
 const NOMBRE_SERIE = { cerrada: "Serie cerrada", abierta: "Serie desde set 2025" } as const;
+const NOTA_CENSO = "Censo 2023 (31 de mayo de 2023): una sola foto, no una serie.";
 
 export async function capituloAlquiler() {
   const base = import.meta.env.BASE_URL;
@@ -129,8 +130,26 @@ export async function capituloAlquiler() {
   const metricas: Record<string, MetricaMapa> = {
     precio: { clave: "precio", nombre: "Alquiler promedio", fmt: pesos },
     en_smn: { clave: "en_smn", nombre: "Alquiler en salarios mínimos", fmt: delSmn },
-    contratos: { clave: "contratos", nombre: "Contratos vigentes", fmt: entero, log: true },
+    contratos: { clave: "contratos", nombre: "Contratos vigentes", fmt: entero, log: true,
+      nota: "Escala logarítmica: Montevideo concentra la mayoría de los contratos." },
     var12: { clave: "precio_var12_pct", nombre: `Variación del precio en 12 meses`, fmt: (v) => pctSigno(v) },
+    inquilinos: { clave: "pct_inquilinos", nombre: "Hogares que alquilan", fmt: (v) => pct(v), nota: NOTA_CENSO },
+    propietarios: { clave: "pct_propietarios", nombre: "Hogares propietarios", fmt: (v) => pct(v), nota: NOTA_CENSO },
+    desocupadas: { clave: "pct_desocupadas", nombre: "Viviendas desocupadas (todo motivo)", fmt: (v) => pct(v),
+      nota: `${NOTA_CENSO} Incluye las de uso temporal (veraneo), en construcción o reparación y en ruinas: no son casas libres disponibles.` },
+  };
+  const esCenso = (m: MetricaMapa) => m.nota?.startsWith(NOTA_CENSO) ?? false;
+  const fichaCenso = (d: DeptoAlquiler) => {
+    const c = d.censo, t = c.pct_tenencia, x = c.desocupadas;
+    const desoc = x.uso_temporal + x.alquiler_venta + x.construccion + x.ruinosa + x.vacante + x.ignorado;
+    return `
+    <p class="ficha__nombre">${d.departamento} <span class="ficha__etiqueta">Censo 2023</span></p>
+    <p><strong>${pct(t.inquilino)}</strong> de los ${entero(c.hogares)} hogares alquila; <strong>${pct(t.propietario)}</strong> es propietario
+      (pagando o ya pagada), ${pct(t.cooperativa)} integra una cooperativa y ${pct(t.ocupante)} es usufructuario u ocupante${t.sin_dato >= 0.05 ? ` (sin dato: ${pct(t.sin_dato)})` : ""}.</p>
+    <p><strong>${entero(desoc)}</strong> de ${entero(c.viviendas)} viviendas estaban desocupadas (${pct(d.pct_desocupadas)}):
+      ${entero(x.uso_temporal)} de uso temporal (veraneo, fines de semana), ${entero(x.alquiler_venta)} para alquilar o vender,
+      ${entero(x.construccion)} en construcción o reparación, ${entero(x.ruinosa)} en ruinas o inhabitables, ${entero(x.vacante)} vacantes
+      y ${entero(x.ignorado)} sin motivo conocido.</p>`;
   };
   const ficha = (d: DeptoAlquiler) => `
     <p class="ficha__nombre">${d.departamento}</p>
@@ -142,12 +161,40 @@ export async function capituloAlquiler() {
   mapaDepartamentos(geo, datos.departamentos, {
     lienzo: $("lienzo-mapa"), ranking: $("mapa-ranking"), ficha: $("mapa-ficha"), leyenda: $("mapa-leyenda"),
     tooltip: $("tooltip"), selMetrica: $<HTMLSelectElement>("sel-mapa"), metricas,
-    textoFicha: ficha,
-    textoTotal: ficha(total) + `<p class="calc__nota">Tocá o elegí un departamento para ver su ficha.</p>`,
+    textoFicha: (d, m) => (esCenso(m) ? fichaCenso(d) : ficha(d)),
+    textoTotal: (m) => (esCenso(m) ? fichaCenso(total) : ficha(total)) + `<p class="calc__nota">Tocá o elegí un departamento para ver su ficha.</p>`,
   });
-  $("mapa-fuente").textContent =
-    `Fuente: INE, alquileres vigentes con garantía por departamento, ${mes(p.ultimo_mes)} (serie desde set 2025); límites: IDE Uruguay, ` +
-    `escala 1:50.000. Porcentaje del salario mínimo y variación: elaboración propia.` + avisoSinBoletin;
+  const fuenteMapa = () => {
+    const m = metricas[$<HTMLSelectElement>("sel-mapa").value];
+    $("mapa-fuente").textContent = esCenso(m)
+      ? `Fuente: INE, Censo 2023 (microdatos, versión noviembre 2026), cifras al 31 de mayo de 2023: una sola foto, no una serie. ` +
+        `Hogares particulares ponderados con el ponderador del INE; viviendas particulares contadas sin ponderar (el INE no las ` +
+        `pondera). Límites: IDE Uruguay. Porcentajes: elaboración propia.`
+      : `Fuente: INE, alquileres vigentes con garantía por departamento, ${mes(p.ultimo_mes)} (serie desde set 2025); límites: IDE Uruguay, ` +
+        `escala 1:50.000. Porcentaje del salario mínimo y variación: elaboración propia.` + avisoSinBoletin;
+  };
+  $("sel-mapa").addEventListener("change", fuenteMapa);
+  fuenteMapa();
+
+  // ---- tabla y CSV del Censo 2023 (por departamento)
+  const colsCenso: Columna<DeptoAlquiler>[] = [
+    ["Departamento", (d) => d.departamento, (d) => d.departamento],
+    ["Hogares particulares", (d) => entero(d.censo.hogares), (d) => d.censo.hogares],
+    ["% propietarios", (d) => pct(d.censo.pct_tenencia.propietario), (d) => d.censo.pct_tenencia.propietario],
+    ["% inquilinos", (d) => pct(d.censo.pct_tenencia.inquilino), (d) => d.censo.pct_tenencia.inquilino],
+    ["% cooperativa", (d) => pct(d.censo.pct_tenencia.cooperativa), (d) => d.censo.pct_tenencia.cooperativa],
+    ["% usufructuario u ocupante", (d) => pct(d.censo.pct_tenencia.ocupante), (d) => d.censo.pct_tenencia.ocupante],
+    ["% sin dato", (d) => pct(d.censo.pct_tenencia.sin_dato), (d) => d.censo.pct_tenencia.sin_dato],
+    ["Viviendas particulares", (d) => entero(d.censo.viviendas), (d) => d.censo.viviendas],
+    ["% desocupadas", (d) => pct(d.pct_desocupadas), (d) => d.pct_desocupadas],
+    ["Desocupadas: uso temporal", (d) => entero(d.censo.desocupadas.uso_temporal), (d) => d.censo.desocupadas.uso_temporal],
+    ["Desocupadas: alquilar o vender", (d) => entero(d.censo.desocupadas.alquiler_venta), (d) => d.censo.desocupadas.alquiler_venta],
+    ["Desocupadas: construcción o reparación", (d) => entero(d.censo.desocupadas.construccion), (d) => d.censo.desocupadas.construccion],
+    ["Desocupadas: ruinosa o inhabitable", (d) => entero(d.censo.desocupadas.ruinosa), (d) => d.censo.desocupadas.ruinosa],
+    ["Desocupadas: vacante", (d) => entero(d.censo.desocupadas.vacante), (d) => d.censo.desocupadas.vacante],
+    ["Desocupadas: motivo ignorado", (d) => entero(d.censo.desocupadas.ignorado), (d) => d.censo.desocupadas.ignorado],
+  ];
+  tablaYCsv([...datos.departamentos].reverse(), colsCenso, $("tabla-censo"), $("btn-csv-censo"), "censo2023_tenencia_viviendas_por_departamento.csv");
 
   // ---- tabla y CSV (por departamento, último mes)
   const cols: Columna<DeptoAlquiler>[] = [
@@ -171,6 +218,15 @@ export async function capituloAlquiler() {
     `con el mismo método que usa el INE para el IPC general.` +
     (sinBoletin ? ` Las cifras de ${mesLargo(p.ultimo_mes)} (titular y mapa) salen del archivo publicado por el INE; el boletín técnico de ese ` +
       `mes no pudo consultarse, así que no se contrastaron con él (sí con los de meses anteriores).` : "");
+  const cz = total.censo, dz = cz.desocupadas;
+  const desocPais = dz.uso_temporal + dz.alquiler_venta + dz.construccion + dz.ruinosa + dz.vacante + dz.ignorado;
+  $("limite-censo").innerHTML =
+    `<strong>Censo 2023: una sola foto.</strong> La tenencia y las viviendas desocupadas son del 31 de mayo de 2023 y no se actualizan: ` +
+    `no muestran cómo cambiaron, y no son del mismo momento que los alquileres de ${mesLargo(p.ultimo_mes)}. «Desocupada» no quiere decir ` +
+    `«disponible»: de las ${entero(desocPais)} viviendas desocupadas del país, ${entero(dz.uso_temporal)} son de uso temporal (veraneo, ` +
+    `fines de semana) y ${entero(dz.alquiler_venta)} estaban para alquilar o vender. Los hogares se estiman con los ponderadores del INE, que ` +
+    `corrigen la omisión del Censo; las viviendas desocupadas no tienen ese ajuste (el INE no puede estimar cuántas faltaron), así que se ` +
+    `cuentan tal como se censaron.`;
   $("metodo-alquiler").innerHTML =
     `<strong>Alquiler:</strong> índice «alquiler de vivienda principal» del IPC base 2010 hasta ${mes(meta.ipc_base_actual)} y «alquileres» base 2022 ` +
     `después, encadenados en ${mes(meta.ipc_base_actual)}. <strong>Alquiler real:</strong> ese índice ÷ IPC general. <strong>Poder de compra en ` +
@@ -178,7 +234,14 @@ export async function capituloAlquiler() {
     `índice. <strong>Alquiler en salarios mínimos:</strong> precio promedio del mes ÷ salario mínimo vigente ese mes. Los totales del ` +
     `panel se contrastaron con los boletines técnicos del INE (${meta.boletines.map((b) => `<a href="${b.url}" rel="noopener">${mes(b.mes)}</a>`).join(", ")}). ` +
     `<strong>Mapa:</strong> los límites de la IDE vienen como contornos; se cerraron como polígonos y se simplificaron para la web. ` +
-    `El área de cada uno difiere como máximo ${pct(meta.geo.dif_area_max_pct)} de la superficie que publica el Censo 2023.`;
+    `El área de cada uno difiere como máximo ${pct(meta.geo.dif_area_max_pct)} de la superficie que publica el Censo 2023. ` +
+    `<strong>Censo 2023 por departamento:</strong> microdatos del INE (catálogo ANDA, con sus términos de uso). Tenencia: un registro por ` +
+    `hogar particular (la persona de referencia), según la pregunta «Con respecto a esta vivienda, ¿este hogar es…?», sumando el ponderador ` +
+    `del INE; «propietario» incluye a quienes todavía la están pagando. Viviendas: viviendas particulares por condición de ocupación, sin ` +
+    `ponderar; solo las particulares (la nota del INE sobre viviendas desocupadas suma también las colectivas, como hoteles y ` +
+    `hospitales, por eso sus porcentajes son algo mayores). El total del país coincide con lo que publica el INE (${entero(cz.hogares)} hogares; ${entero(cz.viviendas)} viviendas ` +
+    `particulares, ${entero(desocPais)} desocupadas), recalculado por dos programas distintos. Los microdatos no se publican: solo estos ` +
+    `totales por departamento.`;
   const tbody = $("tabla-fuentes");
   const ya = new Set([...tbody.querySelectorAll("td.chico:nth-child(3)")].map((td) => td.textContent));
   tbody.insertAdjacentHTML("beforeend", meta.fuentes.filter((f) => !ya.has(f.archivo)).map((f) => `

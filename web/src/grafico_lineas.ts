@@ -131,6 +131,8 @@ export function graficoLineas(el: Elementos, inicial: ConfigLineas) {
       ev.preventDefault();
       mostrar(foco);
     });
+    // Foco con teclado: en vez de un recuadro, se muestra el marcador (último mes o el elegido antes).
+    svg.on("focus", () => { if ((svg.node() as Element).matches(":focus-visible")) mostrar(foco ?? mesesVis.length - 1); });
     svg.on("blur", () => mostrar(null));
   }
 

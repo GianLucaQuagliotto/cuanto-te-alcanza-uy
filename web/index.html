@@ -233,16 +233,23 @@
           </figure>
           <div class="texto"><p id="alq-panel-texto"></p></div>
 
-          <h3 class="subtitulo">Por departamento (contratos con garantía)</h3>
+          <h3 class="subtitulo">Por departamento: alquileres con garantía y último Censo</h3>
           <figure class="grafico mapa" id="graf-mapa">
             <div class="controles">
               <label class="control">
                 <span>Qué mirar</span>
                 <select id="sel-mapa">
-                  <option value="precio" selected>Alquiler promedio ($)</option>
-                  <option value="en_smn">Alquiler en salarios mínimos</option>
-                  <option value="contratos">Contratos vigentes</option>
-                  <option value="var12">Variación del precio en un año</option>
+                  <optgroup label="Alquileres con garantía (INE)">
+                    <option value="precio" selected>Alquiler promedio ($)</option>
+                    <option value="en_smn">Alquiler en salarios mínimos</option>
+                    <option value="contratos">Contratos vigentes</option>
+                    <option value="var12">Variación del precio en un año</option>
+                  </optgroup>
+                  <optgroup label="Censo 2023 (una sola foto)">
+                    <option value="inquilinos">% de hogares que alquilan</option>
+                    <option value="propietarios">% de hogares propietarios</option>
+                    <option value="desocupadas">% de viviendas desocupadas (todo motivo)</option>
+                  </optgroup>
                 </select>
               </label>
             </div>
@@ -264,6 +271,13 @@
                   <div class="tabla-datos__caja" id="tabla-alquiler" tabindex="0" role="region" aria-label="Alquileres por departamento"></div>
                 </details>
                 <button type="button" class="boton boton--sec" id="btn-csv-alquiler">Descargar CSV</button>
+              </div>
+              <div class="acciones">
+                <details class="tabla-datos">
+                  <summary>Ver datos del Censo en tabla</summary>
+                  <div class="tabla-datos__caja" id="tabla-censo" tabindex="0" role="region" aria-label="Censo 2023: tenencia y viviendas desocupadas por departamento"></div>
+                </details>
+                <button type="button" class="boton boton--sec" id="btn-csv-censo">Descargar CSV del Censo</button>
               </div>
             </figcaption>
           </figure>
@@ -399,6 +413,7 @@
             <li id="limite-marcados"></li>
             <li id="limite-nafta"></li>
             <li id="limite-alquiler"></li>
+            <li id="limite-censo"></li>
             <li id="limite-canasta"></li>
             <li>
               <strong>Describir no es explicar.</strong> Los gráficos muestran cómo cambiaron salarios y precios,

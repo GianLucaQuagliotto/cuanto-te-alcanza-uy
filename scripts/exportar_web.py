@@ -445,6 +445,36 @@ def mapa_web():
     return {"type": "FeatureCollection", "features": feats}
 
 
+MOTIVOS_DESOCUPADA = ("uso_temporal", "alquiler_venta", "construccion", "ruinosa", "vacante", "ignorado")
+
+
+def censo_por_depto():
+    """Censo 2023 por departamento (de scripts/censo_microdatos.py; agregados, nunca microdatos).
+    Tenencia: hogares particulares ponderados (W). Viviendas: recuento sin ponderar (el INE no las pondera).
+    Devuelve {codigo_depto: campos}, con "00" = total país (suma de los 19)."""
+    ten = pd.read_csv(os.path.join(LIMPIOS, "censo_tenencia_depto.csv"), dtype={"codigo_depto": str})
+    viv = pd.read_csv(os.path.join(LIMPIOS, "censo_viviendas_depto.csv"), dtype={"codigo_depto": str})
+    t = ten.pivot_table(index="codigo_depto", columns="tenencia", values="hogares", aggfunc="sum").fillna(0)
+    v = viv.pivot_table(index="codigo_depto", columns="condicion", values="viviendas", aggfunc="sum").fillna(0)
+    assert len(t) == 19 and len(v) == 19
+    t.loc["00"], v.loc["00"] = t.sum(), v.sum()
+    # Totales nacionales publicados por el INE (Cuadro 1 de hogares; Cuadro 3 del documento de microdatos).
+    assert round(t.loc["00"].sum()) == 1_373_546 and round(t.loc["00", "inquilino"]) == 348_768
+    assert v.loc["00"].sum() == 1_646_618
+    salida = {}
+    for c in t.index:
+        hog, nviv = t.loc[c].sum(), v.loc[c].sum()
+        desoc = {m: int(v.loc[c, f"desocupada_{m}"]) for m in MOTIVOS_DESOCUPADA}
+        pct_t = {k: float(t.loc[c, k] / hog * 100) for k in ("propietario", "inquilino", "cooperativa", "ocupante", "sin_dato")}
+        salida[c] = {
+            "pct_inquilinos": pct_t["inquilino"], "pct_propietarios": pct_t["propietario"],
+            "pct_desocupadas": sum(desoc.values()) / nviv * 100,
+            "censo": {"hogares": int(round(hog)), "pct_tenencia": pct_t, "viviendas": int(nviv),
+                      "ocupadas_ausentes": int(v.loc[c, "ocupada_ausentes"]), "desocupadas": desoc},
+        }
+    return salida
+
+
 def alquiler():
     emp = leer("ipc_producto_empalme", ["fecha"])
     ipc = leer("ipc_general", ["fecha"]).set_index("fecha").indice
@@ -517,6 +547,9 @@ def alquiler():
                "pocos": bool(c != "00" and r.contratos_vigentes < POCOS_CONTRATOS),
                "max_salto_pct": float(saltos[r.departamento])}
               for c, r in u.iterrows()]
+    censo = censo_por_depto()
+    for d in deptos:
+        d.update(censo[d["codigo_depto"]])
 
     cifras = {
         "ipc": {"ultimo_mes": ultimo.strftime("%Y-%m"),
@@ -570,6 +603,12 @@ def alquiler():
                        "Alquileres vigentes: cantidad por departamento (desde setiembre 2025)"),
                 fuente(log, "Limites_departamentales_IDE.geojson", "IDE Uruguay",
                        "Límites departamentales (escala 1:50.000, datos del 21/06/2019)"),
+                fuente(log, "Censo2023_viviendas_por_area_y_tenencia.xlsx", "INE",
+                       "Censo 2023: hogares particulares por tenencia de la vivienda (tabulado, control del total)"),
+                *[{"organismo": "INE", "archivo": o["archivo"], "url": o["url_fuente"], "consultado": o["fecha_descarga"],
+                   "titulo": f"Censo 2023: microdatos de {'personas' if 'personas' in o['archivo'] else 'viviendas'} "
+                             f"(catálogo ANDA; solo se publican agregados por departamento)"}
+                  for o in json.load(open(os.path.join(LIMPIOS, "censo_microdatos_origen.json"), encoding="utf-8"))],
             ],
             "boletines": [{"mes": m, "serie": s, "url": URL_BOLETIN + p} for m, s, p in BOLETINES_ALQ],
             "geo": {"tolerancia_grados": GEO_TOLERANCIA, "decimales": GEO_DECIMALES,

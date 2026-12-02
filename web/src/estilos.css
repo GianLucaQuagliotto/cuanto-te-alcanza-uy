@@ -34,6 +34,8 @@ body {
 }
 a { color: var(--azul); text-underline-offset: 3px; }
 :focus-visible { outline: 2px solid var(--azul); outline-offset: 3px; }
+/* Con mouse o toque no se dibuja el recuadro de foco del navegador; con teclado, sí (o su equivalente). */
+:focus:not(:focus-visible) { outline: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .saltar { position: absolute; left: -999px; top: 8px; z-index: 30; background: var(--blanco); padding: 8px 12px; }
 .saltar:focus { left: 8px; }
@@ -134,7 +136,7 @@ select {
 .tiempo output { font: 600 20px var(--sans); min-width: 3ch; }
 .lienzo { position: relative; width: 100%; }
 .lienzo svg { display: block; overflow: visible; }
-.lienzo svg:focus-visible { outline-offset: 6px; }
+.lienzo svg:focus, .lienzo svg:focus-visible { outline: none; } /* con teclado se ve el marcador del gráfico */
 .eje text { font: 12px var(--sans); fill: var(--texto-2); }
 .eje line, .eje path { stroke: var(--celeste); }
 .eje--y line { stroke: var(--celeste-claro); }
@@ -207,8 +209,9 @@ thead th { position: sticky; top: 0; background: var(--fondo-suave); font-weight
 .lienzo--mapa svg { display: block; }
 .depto { stroke: var(--blanco); stroke-width: 1; cursor: pointer; transition: opacity 0.15s; }
 .depto:hover, .depto.depto--foco { stroke: var(--marino); stroke-width: 2; }
-.depto:focus-visible { outline: none; stroke: var(--azul); stroke-width: 3; }
-.depto.depto--elegido { stroke: var(--marino); stroke-width: 3; }
+.depto:focus, .depto:focus-visible { outline: none; }
+/* Borde grueso del departamento elegido o con foco de teclado: capa encima de todos (los vecinos no lo tapan). */
+.depto-borde { fill: none; stroke: var(--marino); stroke-width: 3; stroke-linejoin: round; pointer-events: none; }
 .leyenda-mapa { display: grid; gap: 4px; max-width: 320px; margin-top: 8px; font-size: 13px; color: var(--texto-2); }
 .leyenda-mapa__titulo { font-weight: 600; color: var(--marino); }
 .leyenda-mapa__barra { height: 10px; border: 1px solid var(--celeste-claro); }
@@ -217,6 +220,7 @@ thead th { position: sticky; top: 0; background: var(--fondo-suave); font-weight
 .ficha { background: var(--blanco); border: 1px solid var(--celeste-claro); border-top: 3px solid var(--azul); padding: 16px 20px; margin-bottom: 16px; min-height: 180px; }
 .ficha p { margin: 0 0 8px; font-size: 15px; }
 .ficha__nombre { font: 600 20px/1.2 var(--serif); }
+.ficha__etiqueta { font: 500 12px/1 var(--sans); color: var(--marino); background: var(--celeste-claro); padding: 3px 8px; margin-left: 6px; vertical-align: middle; white-space: nowrap; }
 .ficha__grande { color: var(--texto-2); }
 .ficha__contratos strong { font-weight: 600; }
 .ficha__aviso { font-size: 14px; color: var(--marino); background: var(--celeste-claro); border-left: 3px solid var(--azul); padding: 6px 10px; }

@@ -7,7 +7,9 @@ import { scaleLinear, scaleLog } from "d3-scale";
 import { select } from "d3-selection";
 import type { DeptoAlquiler } from "./tipos";
 
-export type MetricaMapa = { clave: keyof DeptoAlquiler; nombre: string; fmt: (v: number) => string; log?: boolean };
+type Numerica = { [K in keyof DeptoAlquiler]: DeptoAlquiler[K] extends number ? K : never }[keyof DeptoAlquiler];
+// nota: aviso corto bajo la leyenda (p. ej., escala logarítmica o "Censo 2023, una sola foto").
+export type MetricaMapa = { clave: Numerica; nombre: string; fmt: (v: number) => string; log?: boolean; nota?: string };
 type Geo = { type: "FeatureCollection"; features: { type: "Feature"; properties: { codigo_depto: string; departamento: string }; geometry: GeoJSON.Polygon }[] };
 
 // Escala secuencial de la paleta (celeste claro -> marino), sin grises.
@@ -16,7 +18,8 @@ const COLORES = ["#dce8f6", "#87abdb", "#1f5fa8", "#0b1f3a"];
 export function mapaDepartamentos(geo: Geo, datos: DeptoAlquiler[], el: {
   lienzo: HTMLElement; ranking: HTMLElement; ficha: HTMLElement; leyenda: HTMLElement; tooltip: HTMLElement;
   selMetrica: HTMLSelectElement; metricas: Record<string, MetricaMapa>;
-  textoFicha: (d: DeptoAlquiler) => string; textoTotal: string;
+  // La ficha depende de la capa elegida (alquileres o Censo 2023); textoTotal = ficha sin departamento elegido.
+  textoFicha: (d: DeptoAlquiler, m: MetricaMapa) => string; textoTotal: (m: MetricaMapa) => string;
 }) {
   const porCod = new Map(datos.map((d) => [d.codigo_depto, d]));
   let metrica = el.metricas[el.selMetrica.value];
@@ -24,6 +27,19 @@ export function mapaDepartamentos(geo: Geo, datos: DeptoAlquiler[], el: {
 
   const svg = select(el.lienzo).append("svg").attr("role", "group").attr("aria-label", "Mapa de Uruguay por departamento");
   const gDeptos = svg.append("g");
+  // Borde grueso (elegido y foco de teclado) en una capa propia encima: así ningún vecino lo tapa y no hace
+  // falta reordenar los departamentos (reordenarlos cambiaría el orden del tabulador).
+  const gBorde = svg.append("g").attr("aria-hidden", "true");
+  let camino: ReturnType<typeof geoPath> | null = null;
+  let focoTeclado: string | null = null;
+
+  function bordes() {
+    if (!camino) return;
+    const cods = [...new Set([elegido, focoTeclado].filter((c): c is string => c !== null))];
+    gBorde.selectAll<SVGPathElement, string>("path").data(cods, (c) => c)
+      .join("path").attr("class", "depto-borde")
+      .attr("d", (c) => camino!(geo.features.find((f) => f.properties.codigo_depto === c) as never));
+  }
 
   function escala() {
     const vals = datos.filter((d) => d.codigo_depto !== "00").map((d) => +d[metrica.clave]);
@@ -38,7 +54,8 @@ export function mapaDepartamentos(geo: Geo, datos: DeptoAlquiler[], el: {
     gDeptos.selectAll<SVGPathElement, Geo["features"][number]>("path").classed("depto--elegido", (f) => f.properties.codigo_depto === cod);
     el.ranking.querySelectorAll<HTMLButtonElement>("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.cod === cod)));
     const d = cod ? porCod.get(cod) : null;
-    el.ficha.innerHTML = d ? el.textoFicha(d) : el.textoTotal;
+    el.ficha.innerHTML = d ? el.textoFicha(d, metrica) : el.textoTotal(metrica);
+    bordes();
   }
 
   function tooltip(ev: MouseEvent | null, cod: string | null) {
@@ -55,31 +72,38 @@ export function mapaDepartamentos(geo: Geo, datos: DeptoAlquiler[], el: {
     const alto = Math.round(ancho * 0.92);
     svg.attr("viewBox", `0 0 ${ancho} ${alto}`).attr("width", ancho).attr("height", alto);
     const proy = geoMercator().fitExtent([[8, 8], [ancho - 8, alto - 8]], geo as never);
-    const camino = geoPath(proy);
+    const trazo = geoPath(proy);
+    camino = trazo;
     const { color, dom } = escala();
     gDeptos.selectAll<SVGPathElement, Geo["features"][number]>("path")
       .data(geo.features, (f) => f.properties.codigo_depto)
       .join((e) => e.append("path").attr("class", "depto").attr("tabindex", 0).attr("role", "button")
         .on("pointermove", (ev: PointerEvent, f) => tooltip(ev, f.properties.codigo_depto))
         .on("pointerleave", () => tooltip(null, null))
+        .on("focus", function (_, f) {
+          focoTeclado = (this as SVGPathElement).matches(":focus-visible") ? f.properties.codigo_depto : null;
+          bordes();
+        })
+        .on("blur", () => { focoTeclado = null; bordes(); })
         .on("click", (_, f) => elegir(elegido === f.properties.codigo_depto ? null : f.properties.codigo_depto))
         .on("keydown", (ev: KeyboardEvent, f) => {
           if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); elegir(f.properties.codigo_depto); }
           if (ev.key === "Escape") elegir(null);
         }))
-      .attr("d", (f) => camino(f as never))
+      .attr("d", (f) => trazo(f as never))
       .attr("fill", (f) => color(+porCod.get(f.properties.codigo_depto)![metrica.clave]))
       .attr("aria-label", (f) => {
         const d = porCod.get(f.properties.codigo_depto)!;
         return `${d.departamento}: ${metrica.nombre.toLowerCase()} ${metrica.fmt(+d[metrica.clave])}`;
       })
       .classed("depto--elegido", (f) => f.properties.codigo_depto === elegido);
+    bordes();
 
     // Leyenda: degradé con los extremos reales de los 19 departamentos.
     el.leyenda.innerHTML = `<span class="leyenda-mapa__titulo">${metrica.nombre}</span>
       <span class="leyenda-mapa__barra" style="background:linear-gradient(90deg,${COLORES.join(",")})"></span>
       <span class="leyenda-mapa__ext"><span>${metrica.fmt(dom[0])}</span><span>${metrica.fmt(dom[1])}</span></span>
-      ${metrica.log ? `<span class="leyenda-mapa__nota">Escala logarítmica: Montevideo concentra la mayoría de los contratos.</span>` : ""}`;
+      ${metrica.nota ? `<span class="leyenda-mapa__nota">${metrica.nota}</span>` : ""}`;
 
     // Ranking (de mayor a menor), con barra proporcional al valor.
     const orden = datos.filter((d) => d.codigo_depto !== "00").sort((a, b) => +b[metrica.clave] - +a[metrica.clave]);
@@ -97,7 +121,7 @@ export function mapaDepartamentos(geo: Geo, datos: DeptoAlquiler[], el: {
     });
   }
 
-  el.selMetrica.addEventListener("change", () => { metrica = el.metricas[el.selMetrica.value]; dibujar(); });
+  el.selMetrica.addEventListener("change", () => { metrica = el.metricas[el.selMetrica.value]; dibujar(); elegir(elegido); });
   new ResizeObserver(() => dibujar()).observe(el.lienzo);
   dibujar();
   elegir(null);
