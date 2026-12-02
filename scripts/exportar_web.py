@@ -210,11 +210,11 @@ def nafta():
     pvp = leer("pvp_combustibles", ["fecha_vigencia"])
     assert pvp.conversion_verificada.all()
     ipc = leer("ipc_general", ["fecha"]).set_index("fecha").indice
-    ims = leer("ims_nominal_real", ["fecha"]).set_index("fecha").ims_nominal
+    tims = leer("ims_nominal_real", ["fecha"]).set_index("fecha")
     smn = leer("salario_minimo", ["fecha_vigencia"]).set_index("fecha_vigencia").importe_pesos_uy.sort_index()
 
     vig = precio_vigente(pvp, CADENA_NAFTA)
-    ultimo = min(ipc.index[-1], ims.index[-1])          # último mes con IPC e IMS
+    ultimo = min(ipc.index[-1], tims.index[-1])         # último mes con IPC e IMS
     meses = pd.date_range(NAFTA_DESDE + "-01", ultimo, freq="MS")
     precio = promedio_mensual(vig, ultimo)[meses]
     precio_alt = promedio_mensual(precio_vigente(pvp, CADENA_NAFTA_ALT), ultimo)[meses]
@@ -222,31 +222,42 @@ def nafta():
 
     smn_nom = smn.reindex(meses, method="ffill")
     smn_nom[smn_nom.index < pd.Timestamp(SMN_DESDE + "-01")] = float("nan")
+    precio_real = precio * ipc[ultimo] / ipc[meses]              # pesos del último mes
+    smn_real = smn_nom * ipc[ultimo] / ipc[meses]                # igual que en el capítulo 01
     df = pd.DataFrame({
         "precio_nominal": precio,
-        "precio_real": precio * ipc[ultimo] / ipc[meses],      # pesos del último mes
-        "litros_smn": smn_nom / precio,                          # cálculo propio, desde 2010
-        # Poder de compra del salario medio en nafta: IMS / precio. Índice sin unidad;
-        # se re-escala en la web al año base elegido.
-        "ims_sobre_precio": ims[meses] / precio,
+        "precio_real": precio_real,
+        "smn_real": smn_real,
+        "litros_smn": smn_real / precio_real,                    # = salario mínimo ÷ precio del mes
+        "salario_real": tims.salario_real[meses],                # serie oficial del INE (capítulo 01)
+        "nota": tims.nota[meses],
         "precio_alt": precio_alt,
     })
 
     u12 = df.loc[ultimo - pd.DateOffset(months=11):ultimo]
     assert len(u12) == 12
-    anual = df.groupby(df.index.year).agg(["mean", "count"])
+    anual = df.drop(columns="nota").groupby(df.index.year).agg(["mean", "count"])
 
     def prom(col, anio):
         assert anual.loc[anio, (col, "count")] == 12, f"{col} {anio} incompleto"
         return anual.loc[anio, (col, "mean")]
 
+    # Definición única (decisión del 1/12/2026): COCIENTE DE PROMEDIOS. Los litros y el poder de
+    # compra de un período = promedio del salario real del período ÷ promedio del precio real.
+    # Así las variaciones del capítulo 02 se deducen de las del capítulo 01:
+    #   (1 + var litros) = (1 + var salario mínimo real) / (1 + var precio real).
     comparaciones = {}
     for a in ANIOS_COMPARACION:
+        r_precio = u12.precio_real.mean() / prom("precio_real", a)
+        r_smn = u12.smn_real.mean() / prom("smn_real", a)
+        r_sr = u12.salario_real.mean() / prom("salario_real", a)
         comparaciones[str(a)] = {
-            "precio_real_var_pct": var_pct(u12.precio_real.mean(), prom("precio_real", a)),
-            "litros_smn_var_pct": var_pct(u12.litros_smn.mean(), prom("litros_smn", a)),
-            "poder_compra_ims_var_pct": var_pct(u12.ims_sobre_precio.mean(), prom("ims_sobre_precio", a)),
-            "litros_smn_prom_anio": prom("litros_smn", a),
+            "precio_real_var_pct": (r_precio - 1) * 100,
+            "smn_real_var_pct": (r_smn - 1) * 100,
+            "salario_real_var_pct": (r_sr - 1) * 100,
+            "litros_smn_var_pct": (r_smn / r_precio - 1) * 100,
+            "poder_compra_var_pct": (r_sr / r_precio - 1) * 100,
+            "litros_smn_prom_anio": prom("smn_real", a) / prom("precio_real", a),
             "precio_real_prom_anio": prom("precio_real", a),
         }
     # Contraste con el precio medio de la nafta que releva el INE para el IPC (dic-2010 a oct-2022
@@ -261,13 +272,22 @@ def nafta():
     # Sensibilidad a la elección de nafta 1993-2003 (la página la menciona).
     sens = (df.precio_alt / df.precio_nominal - 1)[(df.index >= "1993-03-01") & (df.index < "2004-01-01")] * 100
 
+    # Tramos entre cambios de precio (fechas con precio distinto al anterior), antes del contraste.
+    cambios = vig.precio_pesos_uy[vig.precio_pesos_uy.diff() != 0]
+    largo = cambios.index.to_series().diff().dt.days
+    largo = largo[cambios.index < ref.index[0]]
+    fin = largo.idxmax()
+    tramo_largo = {"desde": cambios.index[cambios.index.get_loc(fin) - 1].strftime("%Y-%m-%d"),
+                   "hasta": fin.strftime("%Y-%m-%d"), "dias": int(largo.max())}
+
     ult = vig.iloc[-1]
     smn_vig = smn.iloc[-1]
     cifras = {
         "ultimo_mes": ultimo.strftime("%Y-%m"),
         "ventana_reciente": {"desde": u12.index[0].strftime("%Y-%m"), "hasta": ultimo.strftime("%Y-%m")},
         "precio_real_prom_reciente": u12.precio_real.mean(),
-        "litros_smn_prom_reciente": u12.litros_smn.mean(),
+        "litros_smn_prom_reciente": u12.smn_real.mean() / u12.precio_real.mean(),
+        "definicion_periodos": "cociente de promedios",
         "comparaciones": comparaciones,
         "precio_vigente": {"precio": float(ult.precio_pesos_uy), "desde": ult.name.strftime("%Y-%m-%d"),
                            "producto": ult.producto_original},
@@ -278,6 +298,8 @@ def nafta():
         "contraste_ipc": {"desde": ref.index[0].strftime("%Y-%m"), "hasta": ref.index[-1].strftime("%Y-%m"),
                           "meses": int(len(ref)), "dif_max_pct": float(dif_ipc.max())},
         "sensibilidad_ecosupra_pct": {"min": float(sens.min()), "max": float(sens.max())},
+        # Intervalo más largo sin cambio de precio antes del contraste con el IPC (no verificable).
+        "precio_fijo_mas_largo": tramo_largo,
         "anios_base": [int(a) for a in anual.index if anual.loc[a, ("precio_real", "count")] == 12],
         "anios_base_smn": [int(a) for a in anual.index if anual.loc[a, ("litros_smn", "count")] == 12],
     }
@@ -304,8 +326,8 @@ def nafta():
                        "Precios de venta al público de combustibles, histórico"),
                 fuente(log, "IPC_general_desde1937_base2022.xlsx", "INE",
                        "Índice de los Precios del Consumo, total país (base octubre 2022 = 100)"),
-                fuente(log, "IMS_indice_general_desde1968.xls", "INE",
-                       "Índice Medio de Salarios, general, sin deflactar (base julio 2008 = 100)"),
+                fuente(log, "IMS_SALARIO_REAL_general_desde1968.xls", "INE",
+                       "Índice Medio de Salarios: salario real, general (base julio 2008 = 100)"),
                 fuente(log, "SALARIO_MINIMO_NACIONAL_historico.xls", "INE",
                        "Salario Mínimo Nacional, histórico"),
             ],
@@ -315,8 +337,10 @@ def nafta():
             {"mes": f.strftime("%Y-%m"),
              "precio_nominal": sig(r.precio_nominal),
              "precio_real": sig(r.precio_real),
+             "smn_real": sig(r.smn_real),
              "litros_smn": sig(r.litros_smn),
-             "ims_sobre_precio": sig(r.ims_sobre_precio)}
+             "salario_real": sig(r.salario_real),
+             **({"nota": r.nota} if isinstance(r.nota, str) else {})}
             for f, r in df.iterrows()
         ],
     }
@@ -326,10 +350,10 @@ def nafta():
         f.write("\n")
     print(f"Escrito {os.path.relpath(ruta, RAIZ)} ({os.path.getsize(ruta) / 1024:.0f} KB, {len(df)} meses)")
     print(f"  Precio vigente {cifras['precio_vigente']}; últimos 12 meses: precio real {u12.precio_real.mean():.2f}, "
-          f"litros por SMN {u12.litros_smn.mean():.1f}")
+          f"litros por SMN {cifras['litros_smn_prom_reciente']:.1f}; precio fijo más largo {tramo_largo}")
     for a, c in comparaciones.items():
         print(f"  vs {a}: precio real {c['precio_real_var_pct']:+.2f} %, litros por SMN {c['litros_smn_var_pct']:+.2f} %, "
-              f"poder de compra del salario medio en nafta {c['poder_compra_ims_var_pct']:+.2f} %")
+              f"poder de compra del salario medio en nafta {c['poder_compra_var_pct']:+.2f} %")
     print(f"  EcoSupra vs Supra 1993-2003: {sens.min():+.1f} % a {sens.max():+.1f} %")
 
 

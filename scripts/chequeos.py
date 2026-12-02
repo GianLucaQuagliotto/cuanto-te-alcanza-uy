@@ -345,14 +345,26 @@ else:
     lit = (smn_m.importe_pesos_uy / fn.rec).where(fn.mes >= N["cifras"]["smn_desde"])
     ok(((fn.litros_smn - lit).abs() / lit).max() < 1e-8 and fn.litros_smn[fn.mes < N["cifras"]["smn_desde"]].isna().all(),
        "Nafta web: litros por salario mínimo = recálculo (y vacío antes de 2010)")
-    fn["real"], fn["lit"], fn["anio"] = real, lit, fn.fecha.dt.year
-    fn["poder"] = fn.merge(ims, on="fecha", how="left").ims_nominal.values / fn.rec
+    # Definición única: cociente de promedios (salario real promedio ÷ precio real promedio del período).
+    fn["real"], fn["anio"] = real, fn.fecha.dt.year
+    fn["smnr"] = smn_m.importe_pesos_uy.where(fn.mes >= N["cifras"]["smn_desde"]).values * ipcs[u] / ipcs[fn.fecha].values
+    fn["sr"] = fn[["fecha"]].merge(ims[["fecha", "salario_real"]], on="fecha", how="left").salario_real.values
+    ok((fn.salario_real - fn.sr).abs().max() < 1e-6, "Nafta web: salario real = serie oficial del INE (la del capítulo 01)")
     ven = fn[fn.fecha > u - pd.DateOffset(months=12)]
+    ok(abs(N["cifras"]["litros_smn_prom_reciente"] - ven.smnr.mean() / ven.real.mean()) < 1e-8,
+       f"Nafta web: litros por salario mínimo (12 meses) = promedio del salario mínimo real ÷ promedio del precio real "
+       f"({N['cifras']['litros_smn_prom_reciente']:.1f})")
     for anio, c in N["cifras"]["comparaciones"].items():
         a = fn[fn.anio == int(anio)]
-        for col, clave in (("real", "precio_real_var_pct"), ("lit", "litros_smn_var_pct"), ("poder", "poder_compra_ims_var_pct")):
-            x = (ven[col].mean() / a[col].mean() - 1) * 100
-            ok(abs(x - c[clave]) < 1e-8, f"Nafta web: {clave} vs {anio} = {c[clave]:.4f} (recalculado {x:.4f})")
+        rp = ven.real.mean() / a.real.mean()
+        for clave, x in (("precio_real_var_pct", rp), ("litros_smn_var_pct", ven.smnr.mean() / a.smnr.mean() / rp),
+                         ("poder_compra_var_pct", ven.sr.mean() / a.sr.mean() / rp)):
+            ok(abs((x - 1) * 100 - c[clave]) < 1e-8, f"Nafta web: {clave} vs {anio} = {c[clave]:.4f} (recalculado {(x - 1) * 100:.4f})")
+        # Coherencia con el capítulo 01: (1 + var litros) = (1 + var salario real) / (1 + var precio real)
+        c1 = W["cifras"]["comparaciones"][anio]
+        for k1, k2 in (("smn_real_var_pct", "litros_smn_var_pct"), ("salario_real_var_pct", "poder_compra_var_pct")):
+            ded = ((1 + c1[k1] / 100) / (1 + c["precio_real_var_pct"] / 100) - 1) * 100
+            ok(abs(ded - c[k2]) < 1e-6, f"Nafta web: {k2} vs {anio} se deduce del capítulo 01 ({ded:.2f} %)")
     # Dos fuentes: promedio mensual de ANCAP vs precio medio de la nafta en el IPC, todos los meses
     # (dic-2010 a oct-2022 directo; después, proyectado con el índice base 2022).
     n10 = p10[p10.codigo == "07221010"].set_index("fecha").precio_medio.dropna()
