@@ -29,8 +29,10 @@ export interface FilaNafta {
   mes: string;
   precio_nominal: number; // $ por litro, promedio del mes ponderado por días (pesos uruguayos)
   precio_real: number; // $ de meta.pesos_de por litro
-  litros_smn: number | null; // desde cifras.smn_desde
-  ims_sobre_precio: number; // IMS / precio: índice sin unidad (se re-escala al año base)
+  smn_real: number | null; // salario mínimo en $ de meta.pesos_de, desde cifras.smn_desde
+  litros_smn: number | null; // salario mínimo ÷ precio del mes, desde cifras.smn_desde
+  salario_real: number; // índice oficial INE (el del capítulo 01)
+  nota?: string; // mes del salario real marcado [sin verificar]
 }
 
 export interface DatosNafta {
@@ -45,7 +47,8 @@ export interface DatosNafta {
     precio_real_prom_reciente: number;
     litros_smn_prom_reciente: number;
     comparaciones: Record<string, {
-      precio_real_var_pct: number; litros_smn_var_pct: number; poder_compra_ims_var_pct: number;
+      precio_real_var_pct: number; smn_real_var_pct: number; salario_real_var_pct: number;
+      litros_smn_var_pct: number; poder_compra_var_pct: number;
       litros_smn_prom_anio: number; precio_real_prom_anio: number;
     }>;
     precio_vigente: { precio: number; desde: string; producto: string };
@@ -53,6 +56,8 @@ export interface DatosNafta {
     smn_desde: string;
     tanque_litros_supuesto: number;
     horas_mes_supuesto: number;
+    definicion_periodos: string;
+    precio_fijo_mas_largo: { desde: string; hasta: string; dias: number };
     contraste_ipc: { desde: string; hasta: string; meses: number; dif_max_pct: number };
     sensibilidad_ecosupra_pct: { min: number; max: number };
     anios_base: number[];

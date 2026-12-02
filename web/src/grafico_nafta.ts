@@ -17,33 +17,40 @@ const entero = (v: number) => new Intl.NumberFormat("es-UY", { maximumFractionDi
 
 export function graficoNafta(datos: DatosNafta, anioRef: number, el: {
   lienzo: HTMLElement; tooltip: HTMLElement; selMetrica: HTMLSelectElement; rango: HTMLInputElement;
-  salidaAnio: HTMLOutputElement; btnPlay: HTMLButtonElement; nota: HTMLElement;
+  salidaAnio: HTMLOutputElement; btnPlay: HTMLButtonElement; btnCompleta: HTMLButtonElement;
+  nota: HTMLElement; rotulo: HTMLElement;
 }) {
   const filas = datos.series;
   const pesosDe = mes(datos.meta.pesos_de);
   const anioFin = +filas[filas.length - 1].mes.slice(0, 4);
   const reducido = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // Poder de compra del salario medio en nafta: IMS / precio, promedio de anioRef = 100.
-  const basePoder = mean(filas.filter((f) => +f.mes.slice(0, 4) === anioRef), (f) => f.ims_sobre_precio)!;
+  // Por defecto el gráfico arranca en DESDE_CORTO (desde ahí el precio se contrasta con el IPC);
+  // "Ver serie completa" muestra desde el primer año de ANCAP, una sola fuente.
+  const anioIni = +filas[0].mes.slice(0, 4);
+  const DESDE_CORTO = +datos.cifras.contraste_ipc.desde.slice(0, 4);
+  // Poder de compra del salario medio en nafta = salario real ÷ precio real. Misma definición que las
+  // cifras (cociente de promedios): base = promedio del salario real de anioRef ÷ promedio del precio real.
+  const enRef = filas.filter((f) => +f.mes.slice(0, 4) === anioRef);
+  const basePoder = mean(enRef, (f) => f.salario_real)! / mean(enRef, (f) => f.precio_real)!;
 
   const METRICAS: Record<Metrica, {
     nombre: string; eje: string; valor: (f: FilaNafta) => number | null; fmt: (v: number) => string;
-    desde: number; ref100: boolean; nota: string;
+    largo: boolean; ref100: boolean; nota: string;
   }> = {
     precio_real: {
       nombre: "Precio real", eje: `$ por litro, en pesos de ${pesosDe}`, valor: (f) => f.precio_real,
-      fmt: (v) => pesos(v), desde: +filas[0].mes.slice(0, 4), ref100: false,
+      fmt: (v) => pesos(v), largo: true, ref100: false,
       nota: `Nafta súper de ANCAP, promedio de cada mes, llevada a pesos de ${pesosDe} con el IPC del INE (cálculo propio).`,
     },
     litros_smn: {
       nombre: "Litros", eje: "Litros por salario mínimo", valor: (f) => f.litros_smn, fmt: (v) => entero(v),
-      desde: +datos.cifras.smn_desde.slice(0, 4), ref100: false,
+      largo: false, ref100: false,
       nota: `Salario mínimo nacional vigente en el mes ÷ precio del litro de nafta súper (cálculo propio). Se muestra desde ${datos.cifras.smn_desde.slice(0, 4)}.`,
     },
     poder: {
-      nombre: "Poder de compra", eje: `Índice (promedio ${anioRef} = 100)`, valor: (f) => (f.ims_sobre_precio / basePoder) * 100,
-      fmt: (v) => indice(v), desde: +filas[0].mes.slice(0, 4), ref100: true,
-      nota: `Índice medio de salarios del INE ÷ precio de la nafta súper (cálculo propio): cuánta nafta compra el salario promedio. Por encima de 100, compra más litros que en ${anioRef}.`,
+      nombre: "Poder de compra", eje: `Índice (${anioRef} = 100)`, valor: (f) => (f.salario_real / f.precio_real / basePoder) * 100,
+      fmt: (v) => indice(v), largo: true, ref100: true,
+      nota: `Salario real del INE ÷ precio real de la nafta súper (cálculo propio): cuánta nafta compra el salario promedio. Por encima de 100, compra más litros que en ${anioRef}.`,
     },
   };
 
@@ -52,7 +59,8 @@ export function graficoNafta(datos: DatosNafta, anioRef: number, el: {
   let puntos: Punto[] = [];
   let foco: number | null = null;
   let timer: number | null = null;
-  const desde = () => METRICAS[metrica].desde;
+  let completa = false;
+  const desde = () => (completa && METRICAS[metrica].largo ? anioIni : DESDE_CORTO);
 
   const svg = select(el.lienzo).append("svg").attr("role", "img").attr("tabindex", 0);
   const [gBase, gEjes, gSerie, gEtq, gFoco] = ["base", "ejes", "series", "etq", "foco"].map(() => svg.append("g"));
@@ -60,9 +68,11 @@ export function graficoNafta(datos: DatosNafta, anioRef: number, el: {
 
   function recalcular() {
     const m = METRICAS[metrica];
-    puntos = filas.filter((f) => +f.mes.slice(0, 4) >= m.desde && m.valor(f) != null)
+    puntos = filas.filter((f) => +f.mes.slice(0, 4) >= desde() && m.valor(f) != null)
       .map((f) => ({ fecha: fecha(f.mes), f, v: m.valor(f)! }));
     el.nota.textContent = m.nota;
+    el.btnCompleta.hidden = !m.largo;
+    el.rotulo.hidden = !(completa && m.largo);
     svg.attr("aria-label", `Gráfico de líneas: ${m.eje}. Con las flechas se recorren los meses.`);
     el.rango.min = String(desde()); el.rango.max = String(anioFin); el.rango.step = "1";
     setHasta(Math.max(hasta, desde() + 1), false);
@@ -124,7 +134,8 @@ export function graficoNafta(datos: DatosNafta, anioRef: number, el: {
         <p class="tt-mes">${mes(p.f.mes)}</p>
         <p><span class="tt-marca serie-sr"></span>${m.eje.split(",")[0]} <strong>${m.fmt(p.v)}</strong></p>
         <p class="tt-chico">Litro de nafta súper: ${nominal} de ese mes = ${pesosLitro(p.f.precio_real)} de ${pesosDe}</p>
-        ${p.f.litros_smn != null ? `<p class="tt-chico">Un salario mínimo compraba ${entero(p.f.litros_smn)} litros</p>` : ""}`;
+        ${p.f.litros_smn != null ? `<p class="tt-chico">Un salario mínimo compraba ${entero(p.f.litros_smn)} litros</p>` : ""}
+        ${p.f.nota && metrica === "poder" ? `<p class="tt-chico">Mes [sin verificar]: el salario real oficial no coincide con índice de salarios ÷ IPC.</p>` : ""}`;
       el.tooltip.hidden = false;
       const caja = el.lienzo.getBoundingClientRect();
       const tw = el.tooltip.offsetWidth;
@@ -171,6 +182,14 @@ export function graficoNafta(datos: DatosNafta, anioRef: number, el: {
   el.btnPlay.addEventListener("click", () => (timer != null ? parar() : reproducir()));
   el.rango.addEventListener("input", () => { parar(); setHasta(+el.rango.value); });
   el.selMetrica.addEventListener("change", () => { parar(); metrica = el.selMetrica.value as Metrica; recalcular(); dibujar(); });
+  el.btnCompleta.addEventListener("click", () => {
+    parar();
+    completa = !completa;
+    el.btnCompleta.setAttribute("aria-pressed", String(completa));
+    el.btnCompleta.textContent = completa ? `Ver desde ${DESDE_CORTO}` : `Ver serie completa (desde ${anioIni})`;
+    recalcular(); dibujar();
+  });
+  el.btnCompleta.textContent = `Ver serie completa (desde ${anioIni})`;
   new ResizeObserver(() => dibujar()).observe(el.lienzo);
 
   recalcular();

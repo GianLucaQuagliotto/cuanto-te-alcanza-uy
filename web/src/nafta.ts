@@ -27,7 +27,7 @@ export async function capituloNafta(anioRef: string, anioRef2: string) {
   $("nafta-bajada").textContent =
     `Promedio de los últimos 12 meses con datos (${ventana}) frente al promedio de ${anioRef}. En ese lapso el litro de nafta súper ` +
     `costó ${pct(c.precio_real_var_pct)} ${masMenos(c.precio_real_var_pct)} que en ${anioRef} descontada la inflación, y el salario ` +
-    `promedio compró ${pct(c.poder_compra_ims_var_pct)} ${masMenos(c.poder_compra_ims_var_pct)} litros. Frente a ${anioRef2}, un ` +
+    `promedio compró ${pct(c.poder_compra_var_pct)} ${masMenos(c.poder_compra_var_pct)} litros. Frente a ${anioRef2}, un ` +
     `salario mínimo compra ${pct(c2.litros_smn_var_pct)} ${masMenos(c2.litros_smn_var_pct)} litros.`;
   $("nafta-fuente").textContent =
     `Fuente: ANCAP, precios de venta al público; INE, IPC, Índice Medio de Salarios y Salario Mínimo Nacional ` +
@@ -36,8 +36,12 @@ export async function capituloNafta(anioRef: string, anioRef2: string) {
   graficoNafta(datos, +anioRef, {
     lienzo: $("lienzo-nafta"), tooltip: $("tooltip"), selMetrica: $<HTMLSelectElement>("sel-metrica"),
     rango: $<HTMLInputElement>("rango-nafta"), salidaAnio: $<HTMLOutputElement>("salida-nafta"),
-    btnPlay: $<HTMLButtonElement>("btn-play-nafta"), nota: $("nafta-nota-grafico"),
+    btnPlay: $<HTMLButtonElement>("btn-play-nafta"), btnCompleta: $<HTMLButtonElement>("btn-completa-nafta"),
+    nota: $("nafta-nota-grafico"), rotulo: $("nafta-rotulo"),
   });
+  $("nafta-rotulo").textContent =
+    `Serie de una sola fuente (ANCAP). Desde ${mes(cifras.contraste_ipc.desde)} el precio coincide con el que releva el INE ` +
+    `para el IPC; antes no hay con qué contrastarlo (ver «Límites»).`;
 
   // ---- cambios de producto y de moneda (desde los datos)
   const cad = meta.cadena_productos;
@@ -46,7 +50,7 @@ export async function capituloNafta(anioRef: string, anioRef2: string) {
     `La serie toma, en cada época, la que publica como súper: ${cad.map((p) => `«${p.producto}» (${p.desde.slice(0, 4)}–${p.hasta.slice(0, 4)})`).join(", ")}. ` +
     `No es exactamente el mismo producto a lo largo de los años. Entre ${cad[1].desde.slice(0, 4)} y ${cad[1].hasta.slice(0, 4)} ANCAP vendía además ` +
     `la «95 EcoSupra», entre ${uno(cifras.sensibilidad_ecosupra_pct.min)} % y ${uno(cifras.sensibilidad_ecosupra_pct.max)} % más cara; con ella, ` +
-    `esos años saldrían algo más caros.`;
+    `esos años saldrían algo más caros. Se eligió la «95 Supra» por continuidad del nombre.`;
   const cm = meta.cambios_moneda;
   $("nafta-texto-moneda").innerHTML =
     `<strong>Tres monedas.</strong> ANCAP publica cada precio en la moneda de su época. El ${dia(cm[0].fecha)} empezó el ` +
@@ -69,9 +73,11 @@ export async function capituloNafta(anioRef: string, anioRef2: string) {
     `Precio: ${pesosLitro(pv.precio)} el litro de nafta súper («${pv.producto}»), vigente desde el ${dia(pv.desde)} según ANCAP. ` +
     `Las horas por mes (${cifras.horas_mes_supuesto}, unas ${entero((cifras.horas_mes_supuesto * 12) / 52)} por semana) y el tanque (${cifras.tanque_litros_supuesto} litros) son supuestos: cambialos.`;
 
-  const poder = (f: FilaNafta) => f.ims_sobre_precio;
-  const poderReciente = mean(series.filter((f) => f.mes >= v.desde && f.mes <= v.hasta), poder)!;
-  const poderAnio = (a: number) => mean(series.filter((f) => +f.mes.slice(0, 4) === a), poder)!;
+  // Misma definición que las cifras de la página (cociente de promedios): poder de compra de un
+  // período = promedio del salario real ÷ promedio del precio real.
+  const poderDe = (fs: FilaNafta[]) => mean(fs, (f) => f.salario_real)! / mean(fs, (f) => f.precio_real)!;
+  const poderReciente = poderDe(series.filter((f) => f.mes >= v.desde && f.mes <= v.hasta));
+  const poderAnio = (a: number) => poderDe(series.filter((f) => +f.mes.slice(0, 4) === a));
 
   function calcular() {
     const sueldo = +inSueldo.value, horas = +inHoras.value, tanque = +inTanque.value, anio = +selAnio.value;
@@ -81,7 +87,7 @@ export async function capituloNafta(anioRef: string, anioRef2: string) {
     }
     const litros = sueldo / pv.precio;
     const horasTanque = (tanque * pv.precio) / (sueldo / horas);
-    // Estimación: el sueldo se mueve como el índice medio de salarios; la nafta, como su precio.
+    // Estimación: el sueldo se mueve como el salario real promedio; la nafta, como su precio real.
     const litrosAnio = litros * (poderAnio(anio) / poderReciente);
     const dif = (litros / litrosAnio - 1) * 100;
     $("calc-resultado").innerHTML = `
@@ -89,8 +95,8 @@ export async function capituloNafta(anioRef: string, anioRef2: string) {
       <p>Llenar un tanque de ${entero(tanque)} litros lleva <strong>${uno(horasTanque)} horas</strong> de trabajo.</p>
       <p>En ${anio}, un sueldo equivalente compraba unos <strong>${entero(litrosAnio)} litros</strong>: hoy rinde
         ${pct(dif, 0)} ${masMenos(dif)} en nafta.</p>
-      <p class="calc__nota">Estimación propia: supone que tu sueldo varió igual que el índice medio de salarios del INE
-        y compara el promedio de ${anio} con el de los últimos 12 meses (${ventana}).</p>`;
+      <p class="calc__nota">Estimación propia: supone que tu sueldo varió igual que el salario real promedio del INE.
+        Compara el salario real promedio ÷ el precio real promedio de ${anio} con los de los últimos 12 meses (${ventana}).</p>`;
   }
   for (const e of [inSueldo, inHoras, inTanque, selAnio]) e.addEventListener("input", calcular);
   calcular();
@@ -101,7 +107,8 @@ export async function capituloNafta(anioRef: string, anioRef2: string) {
     ["Nafta súper ($ del mes por litro)", (f) => sig(f.precio_nominal), (f) => f.precio_nominal],
     [`Nafta súper ($ de ${mes(meta.pesos_de)} por litro)`, (f) => uno(f.precio_real), (f) => f.precio_real],
     ["Litros por salario mínimo", (f) => (f.litros_smn == null ? "—" : uno(f.litros_smn)), (f) => f.litros_smn ?? ""],
-    ["IMS ÷ precio (sin unidad)", (f) => sig(f.ims_sobre_precio), (f) => f.ims_sobre_precio],
+    ["Salario real INE (jul-2008 = 100)", (f) => uno(f.salario_real), (f) => f.salario_real],
+    ["Nota", (f) => (f.nota ? "Salario real marcado [sin verificar]" : ""), (f) => f.nota ?? ""],
   ];
   tablaYCsv(series, cols, $("tabla-nafta"), $("btn-csv-nafta"), "nafta_uruguay.csv");
 
@@ -111,12 +118,19 @@ export async function capituloNafta(anioRef: string, anioRef2: string) {
     `que según la nota de ANCAP incluye los impuestos correspondientes. El promedio de cada mes coincide con el precio medio que releva el INE para el IPC ` +
     `en los ${cifras.contraste_ipc.meses} meses con dato (${mes(cifras.contraste_ipc.desde)} a ${mes(cifras.contraste_ipc.hasta)}), ` +
     `con una diferencia máxima de ${uno(cifras.contraste_ipc.dif_max_pct)} %. Antes de ${cifras.contraste_ipc.desde.slice(0, 4)} ` +
-    `no hay una segunda fuente oficial para contrastar la lista de ANCAP: si faltara algún cambio de precio, no se vería.`;
+    `no hay una segunda fuente oficial para contrastar la lista de ANCAP: si faltara algún cambio de precio, no se vería. ` +
+    `El caso más llamativo: entre el ${dia(cifras.precio_fijo_mas_largo.desde)} y el ${dia(cifras.precio_fijo_mas_largo.hasta)} ` +
+    `(${entero(cifras.precio_fijo_mas_largo.dias)} días) la lista no registra cambios en ningún combustible. Puede ser un período sin ajustes ` +
+    `o un cambio que falta en la lista; no se pudo comprobar [sin verificar]. Por eso el gráfico arranca en ` +
+    `${cifras.contraste_ipc.desde.slice(0, 4)} y la serie completa se rotula como de una sola fuente.`;
   $("metodo-nafta").innerHTML =
     `<strong>Nafta:</strong> cada precio de ANCAP rige desde su fecha hasta el siguiente; el precio de cada mes es el promedio ` +
     `ponderado por los días en que rigió cada uno (como el IPC, que promedia el mes). <strong>Precio real:</strong> precio del mes × IPC de ` +
     `${mesLargo(meta.pesos_de)} ÷ IPC del mes. <strong>Litros por salario mínimo:</strong> salario mínimo vigente ÷ precio del mes. ` +
-    `<strong>Poder de compra en nafta:</strong> índice medio de salarios ÷ precio, con el promedio de ${anioRef} = 100.`;
+    `<strong>Poder de compra en nafta:</strong> salario real del INE ÷ precio real, con ${anioRef} = 100. ` +
+    `<strong>Comparaciones entre períodos</strong> (titular, bajada y calculadora): ${cifras.definicion_periodos}, es decir, ` +
+    `salario real promedio del período ÷ precio real promedio del período. Así cada variación del capítulo 02 se deduce de las ` +
+    `del capítulo 01: (1 + variación de los litros) = (1 + variación del salario real) ÷ (1 + variación del precio real).`;
   const tbody = $("tabla-fuentes");
   const ya = new Set([...tbody.querySelectorAll("td.chico:nth-child(3)")].map((td) => td.textContent));
   tbody.insertAdjacentHTML("beforeend", meta.fuentes.filter((f) => !ya.has(f.archivo)).map((f) => `
