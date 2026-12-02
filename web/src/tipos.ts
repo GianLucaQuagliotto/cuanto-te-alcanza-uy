@@ -58,6 +58,8 @@ export interface DatosNafta {
     horas_mes_supuesto: number;
     definicion_periodos: string;
     precio_fijo_mas_largo: { desde: string; hasta: string; dias: number };
+    ajustes: { desde: string; hasta: string; meses_ajuste: number[]; ims_var_media_meses_ajuste: number[];
+      ims_var_media_otros_max: number; nafta_meses_sin_cambio_pct: number; nafta_meses_baja_pct: number };
     contraste_ipc: { desde: string; hasta: string; meses: number; dif_max_pct: number };
     sensibilidad_ecosupra_pct: { min: number; max: number };
     anios_base: number[];

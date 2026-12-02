@@ -1,7 +1,7 @@
 // Capítulo 02 — Nafta: textos (todas las cifras salen de nafta.json), gráfico, calculadora,
 // tabla/CSV, límites y fuentes.
 import { mean } from "d3-array";
-import { dia, mes, mesLargo, pct, pesos, pesosLitro, sig } from "./formato";
+import { dia, mes, mesLargo, nombreMes, pct, pesos, pesosLitro, sig } from "./formato";
 import { graficoNafta } from "./grafico_nafta";
 import { tablaYCsv, type Columna } from "./tabla";
 import type { DatosNafta, FilaNafta } from "./tipos";
@@ -39,6 +39,18 @@ export async function capituloNafta(anioRef: string, anioRef2: string) {
     btnPlay: $<HTMLButtonElement>("btn-play-nafta"), btnCompleta: $<HTMLButtonElement>("btn-completa-nafta"),
     nota: $("nafta-nota-grafico"), rotulo: $("nafta-rotulo"),
   });
+  // Saltos anuales del poder de compra (solo se muestra con esa métrica).
+  const aj = cifras.ajustes;
+  $("nafta-saltos").textContent =
+    `Por qué la línea salta una vez por año: entre ${mes(aj.desde)} y ${mes(aj.hasta)}, los salarios en pesos subieron en promedio ` +
+    `${pct(aj.ims_var_media_meses_ajuste[0])} en ${nombreMes(aj.meses_ajuste[0])} y ${pct(aj.ims_var_media_meses_ajuste[1])} en ` +
+    `${nombreMes(aj.meses_ajuste[1])}, y como máximo ${pct(aj.ims_var_media_otros_max)} en los demás meses. El precio de la nafta, en cambio, ` +
+    `cambia en fechas irregulares: no se movió en el ${pct(aj.nafta_meses_sin_cambio_pct, 0)} de los meses y bajó en el ` +
+    `${pct(aj.nafta_meses_baja_pct, 0)}. Cada cambio de precio también mueve la línea.`;
+  const selMetrica = $<HTMLSelectElement>("sel-metrica");
+  const verSaltos = () => { $("nafta-saltos").hidden = selMetrica.value !== "poder"; };
+  selMetrica.addEventListener("change", verSaltos);
+  verSaltos();
   $("nafta-rotulo").textContent =
     `Serie de una sola fuente (ANCAP). Desde ${mes(cifras.contraste_ipc.desde)} el precio coincide con el que releva el INE ` +
     `para el IPC; antes no hay con qué contrastarlo (ver «Límites»).`;

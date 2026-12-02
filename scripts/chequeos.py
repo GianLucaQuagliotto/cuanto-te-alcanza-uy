@@ -497,6 +497,23 @@ else:
        f"Alquiler web: ajustes salariales en los meses {top} ({pm[top[0]]:.2f} % y {pm[top[1]]:.2f} %; resto ≤ {pm.drop(top).max():.2f} %), "
        f"alquiler {va.mean():.2f} % por mes = recálculo")
 
+    # --- saltos anuales en la nafta (capítulo 02): mismo cálculo, otro camino (fn del bloque E)
+    ajn = N["cifras"]["ajustes"]
+    cn = fn[fn.mes >= N["cifras"]["contraste_ipc"]["desde"]].set_index("fecha")
+    imc = ims.set_index("fecha").ims_nominal.reindex(cn.index)
+    vin = (imc / imc.shift(1) - 1).dropna() * 100
+    pmn = vin.groupby(vin.index.month).mean()
+    topn = list(pmn.sort_values(ascending=False).index[:2])
+    vpn = (cn.precio_nominal / cn.precio_nominal.shift(1) - 1).dropna() * 100
+    ok(topn == ajn["meses_ajuste"] and abs(pmn.drop(topn).max() - ajn["ims_var_media_otros_max"]) < 1e-9
+       and all(abs(pmn[m] - v_) < 1e-9 for m, v_ in zip(topn, ajn["ims_var_media_meses_ajuste"]))
+       and abs((vpn.abs() < 1e-9).mean() * 100 - ajn["nafta_meses_sin_cambio_pct"]) < 1e-9
+       and abs((vpn < -1e-9).mean() * 100 - ajn["nafta_meses_baja_pct"]) < 1e-9,
+       f"Nafta web: saltos anuales (ajustes en {topn}; nafta sin cambio {ajn['nafta_meses_sin_cambio_pct']:.1f} % y con baja "
+       f"{ajn['nafta_meses_baja_pct']:.1f} % de los meses) = recálculo")
+    sinb = [m for m in [A["cifras"]["panel"]["ultimo_mes"]] if m not in {b_["mes"] for b_ in A["meta"]["boletines"]}]
+    print(f"  AVISO Alquiler: meses mostrados sin boletín técnico del INE: {sinb} (la página lo dice; revisar a mediados de diciembre)")
+
     # --- mapa: 19 polígonos, códigos INE, anillos cerrados en sentido horario, áreas vs Censo
     G = json.load(open(ruta_g, encoding="utf-8"))
     cods = sorted(f["properties"]["codigo_depto"] for f in G["features"])

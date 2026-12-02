@@ -63,6 +63,17 @@ def fuente(log, archivo, organismo, titulo):
             "url": r["url_fuente"], "consultado": r["fecha_descarga"][:10]}
 
 
+def ajustes_salariales(ims_nominal):
+    """Variación mensual promedio de los salarios en pesos (IMS nominal) por mes del año: los dos meses
+    con más suba (meses de ajuste) y el máximo de los demás. Explica los saltos anuales de los gráficos
+    de poder de compra. ims_nominal: serie mensual del período del gráfico."""
+    v = ims_nominal.pct_change().dropna() * 100
+    pm = v.groupby(v.index.month).mean()
+    top = [int(m) for m in pm.sort_values(ascending=False).index[:2]]
+    return {"desde": v.index[0].strftime("%Y-%m"), "hasta": v.index[-1].strftime("%Y-%m"), "meses_ajuste": top,
+            "ims_var_media_meses_ajuste": [float(pm[m]) for m in top], "ims_var_media_otros_max": float(pm.drop(top).max())}
+
+
 def var_pct(nuevo, viejo):
     return (nuevo / viejo - 1) * 100
 
@@ -230,13 +241,14 @@ def nafta():
         "smn_real": smn_real,
         "litros_smn": smn_real / precio_real,                    # = salario mínimo ÷ precio del mes
         "salario_real": tims.salario_real[meses],                # serie oficial del INE (capítulo 01)
+        "ims_nominal": tims.ims_nominal[meses],
         "nota": tims.nota[meses],
         "precio_alt": precio_alt,
     })
 
     u12 = df.loc[ultimo - pd.DateOffset(months=11):ultimo]
     assert len(u12) == 12
-    anual = df.drop(columns="nota").groupby(df.index.year).agg(["mean", "count"])
+    anual = df.drop(columns=["nota", "ims_nominal"]).groupby(df.index.year).agg(["mean", "count"])
 
     def prom(col, anio):
         assert anual.loc[anio, (col, "count")] == 12, f"{col} {anio} incompleto"
@@ -280,6 +292,13 @@ def nafta():
     tramo_largo = {"desde": cambios.index[cambios.index.get_loc(fin) - 1].strftime("%Y-%m-%d"),
                    "hasta": fin.strftime("%Y-%m-%d"), "dias": int(largo.max())}
 
+    # Saltos anuales del poder de compra (gráfico por defecto: desde el contraste con el IPC).
+    corto = df[df.index >= ref.index[0]]
+    vn = corto.precio_nominal.pct_change().dropna() * 100
+    # Tolerancia: el promedio ponderado por días deja restos de redondeo (~1e-15) en meses sin cambio de precio.
+    ajustes = {**ajustes_salariales(corto.ims_nominal), "nafta_meses_sin_cambio_pct": float((vn.abs() < 1e-9).mean() * 100),
+               "nafta_meses_baja_pct": float((vn < -1e-9).mean() * 100)}
+
     ult = vig.iloc[-1]
     smn_vig = smn.iloc[-1]
     cifras = {
@@ -300,6 +319,7 @@ def nafta():
         "sensibilidad_ecosupra_pct": {"min": float(sens.min()), "max": float(sens.max())},
         # Intervalo más largo sin cambio de precio antes del contraste con el IPC (no verificable).
         "precio_fijo_mas_largo": tramo_largo,
+        "ajustes": ajustes,
         "anios_base": [int(a) for a in anual.index if anual.loc[a, ("precio_real", "count")] == 12],
         "anios_base_smn": [int(a) for a in anual.index if anual.loc[a, ("litros_smn", "count")] == 12],
     }
@@ -461,16 +481,9 @@ def alquiler():
     pico = int(completos.idxmax())
     # Por qué el poder de compra salta una vez por año: variación mensual promedio, por mes del año, de los
     # salarios en pesos (IMS nominal) y del índice de alquiler, en todo el período del gráfico.
-    var = df[["ims_nominal", "ipc_alquiler"]].pct_change().dropna() * 100
-    por_mes = var.groupby(var.index.month).mean()
-    meses_ajuste = [int(m) for m in por_mes.ims_nominal.sort_values(ascending=False).index[:2]]
-    otros = por_mes.ims_nominal.drop(meses_ajuste)
-    ajustes = {"desde": var.index[0].strftime("%Y-%m"), "hasta": var.index[-1].strftime("%Y-%m"),
-               "meses_ajuste": meses_ajuste,
-               "ims_var_media_meses_ajuste": [float(por_mes.ims_nominal[m]) for m in meses_ajuste],
-               "ims_var_media_otros_max": float(otros.max()),
-               "alquiler_var_media": float(var.ipc_alquiler.mean()),
-               "alquiler_meses_suba_pct": float((var.ipc_alquiler > 0).mean() * 100)}
+    va = df.ipc_alquiler.pct_change().dropna() * 100
+    ajustes = {**ajustes_salariales(df.ims_nominal), "alquiler_var_media": float(va.mean()),
+               "alquiler_meses_suba_pct": float((va > 0).mean() * 100)}
 
     # ---------------------------------------------------------------- 2) panel del INE
     smn_mes = lambda f: float(smn[smn.index <= f].iloc[-1])

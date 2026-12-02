@@ -84,6 +84,12 @@ export async function capituloAlquiler() {
     `Fuente: INE, IPC por producto (bases diciembre 2010 y octubre 2022), IPC general e Índice Medio de Salarios (consultado el ${consultado}). ` +
     `Alquiler real y poder de compra: elaboración propia.`;
 
+  // Meses del panel que se muestran sin boletín técnico del INE con qué contrastarlos (sale de los datos).
+  const sinBoletin = !meta.boletines.some((b) => b.mes === p.ultimo_mes);
+  const avisoSinBoletin = sinBoletin
+    ? ` La cifra de ${mes(p.ultimo_mes)} sale del archivo del INE; su boletín técnico no pudo consultarse.`
+    : "";
+
   // ---- 2) panel del INE: dos series, nunca unidas
   const serie = (s: FilaPanel["serie"]) => datos.panel.filter((f) => f.serie === s);
   const configPanel = (vista: string): ConfigLineas => ({
@@ -116,7 +122,7 @@ export async function capituloAlquiler() {
     `${mesLargo(p.ultimo_mes)} el precio promedio ${p.precio_var12_pct_total >= 0 ? "subió" : "bajó"} ${pct(p.precio_var12_pct_total)} en pesos.`;
   $("alq-panel-fuente").textContent =
     `Fuente: INE, alquileres vigentes con garantía por departamento, precio promedio y cantidad de contratos (consultado el ${consultado}); ` +
-    `INE, Salario Mínimo Nacional. Porcentaje del salario mínimo: elaboración propia.`;
+    `INE, Salario Mínimo Nacional. Porcentaje del salario mínimo: elaboración propia.` + avisoSinBoletin;
 
   // ---- 3) mapa por departamento (último mes de la serie nueva)
   const total = datos.departamentos.find((d) => d.codigo_depto === "00")!;
@@ -141,7 +147,7 @@ export async function capituloAlquiler() {
   });
   $("mapa-fuente").textContent =
     `Fuente: INE, alquileres vigentes con garantía por departamento, ${mes(p.ultimo_mes)} (serie desde set 2025); límites: IDE Uruguay, ` +
-    `escala 1:50.000. Porcentaje del salario mínimo y variación: elaboración propia.`;
+    `escala 1:50.000. Porcentaje del salario mínimo y variación: elaboración propia.` + avisoSinBoletin;
 
   // ---- tabla y CSV (por departamento, último mes)
   const cols: Columna<DeptoAlquiler>[] = [
@@ -162,7 +168,9 @@ export async function capituloAlquiler() {
     `firmados en distintos años, así que su promedio va por detrás de lo que se pide hoy por un alquiler nuevo. Las dos series no se ` +
     `unen. Los departamentos con menos de ${entero(p.umbral_pocos_contratos)} contratos tienen promedios menos estables y se marcan en el mapa. El índice de alquiler del IPC mide cuánto cambian ` +
     `los precios, no su nivel; en ${mesLargo(meta.ipc_base_actual)} el INE cambió la canasta y la definición del rubro, y la serie se encadena ` +
-    `con el mismo método que usa el INE para el IPC general.`;
+    `con el mismo método que usa el INE para el IPC general.` +
+    (sinBoletin ? ` Las cifras de ${mesLargo(p.ultimo_mes)} (titular y mapa) salen del archivo publicado por el INE; el boletín técnico de ese ` +
+      `mes no pudo consultarse, así que no se contrastaron con él (sí con los de meses anteriores).` : "");
   $("metodo-alquiler").innerHTML =
     `<strong>Alquiler:</strong> índice «alquiler de vivienda principal» del IPC base 2010 hasta ${mes(meta.ipc_base_actual)} y «alquileres» base 2022 ` +
     `después, encadenados en ${mes(meta.ipc_base_actual)}. <strong>Alquiler real:</strong> ese índice ÷ IPC general. <strong>Poder de compra en ` +
