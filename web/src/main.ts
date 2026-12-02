@@ -26,7 +26,7 @@ async function iniciar() {
   const fuentesTxt = [...new Set(meta.fuentes.map((f) => f.organismo))].join(", ");
 
   // ---- portada
-  $("portada-volanta").textContent = `Uruguay · ${series[0].mes.slice(0, 4)}–${cifras.ultimo_mes.slice(0, 4)} · datos oficiales`;
+  $("portada-volanta").textContent = "Uruguay · datos oficiales";
   const tarjetas = [
     { v: c.salario_real_var_pct, et: "Salario real", sub: "lo que se puede comprar con el sueldo", signo: true },
     { v: c.ims_nominal_var_pct, et: "Salarios en pesos", sub: "sin descontar la inflación", signo: false },

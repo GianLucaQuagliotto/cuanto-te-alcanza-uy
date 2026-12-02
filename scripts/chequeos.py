@@ -88,6 +88,11 @@ for f, v in [("2018-12-01", 302.34), ("2020-05-01", 343.61), ("2021-05-01", 365.
     ok(round(M[f], 2) == v, f"IMS {f[:7]} = {v} (boletín INE)  -> {M[f]:.4f}")
 s15 = smn.set_index("fecha_vigencia").importe_pesos_uy["2015-01-01"]
 ok(s15 == 10000, f"Salario mínimo 1/1/2015 = $10.000 (decreto)  -> {s15:,.0f}")
+# Informes técnicos del INE de octubre 2026 (IPC publicado el 5/11/2026; IMS el 30/11/2026)
+R = ims.set_index("fecha")
+ok(round(I["2026-10-01"], 2) == 119.83, f"IPC oct-2026 = 119,83 (informe técnico INE)  -> {I['2026-10-01']:.4f}")
+ok(round(R.ims_nominal["2026-10-01"], 2) == 533.71, f"IMS oct-2026 = 533,71 (informe técnico INE)  -> {R.ims_nominal['2026-10-01']:.4f}")
+ok(round(R.salario_real["2026-10-01"], 2) == 146.11, f"Salario real oct-2026 = 146,11 (informe técnico INE)  -> {R.salario_real['2026-10-01']:.4f}")
 ok(pob.poblacion.sum() == 3499451, f"Censo 2023: población total = 3.499.451  -> {pob.poblacion.sum():,.0f}")
 
 # ================================================================ B) relectura independiente

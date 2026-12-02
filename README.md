@@ -2,7 +2,7 @@
 
 Página web interactiva que compara la evolución de salarios y precios en Uruguay (nafta, alquiler, canasta) usando únicamente datos oficiales (INE, ANCAP, URSEA, entre otros).
 
-**Estado:** en desarrollo. Fuentes verificadas, datos limpios y auditados, y primera página con el capítulo de salario real (1/12/2026; 68 chequeos automáticos pasan). Siguiente paso: publicar en Vercel y sumar el capítulo de nafta. *[Este README se actualiza al cerrar cada fase.]*
+**Estado:** en desarrollo. Fuentes verificadas, datos limpios y auditados, y primera página con el capítulo de salario real (1/12/2026; 71 chequeos automáticos pasan). Siguiente paso: publicar en Vercel y sumar el capítulo de nafta. *[Este README se actualiza al cerrar cada fase.]*
 
 ## Cómo reproducir
 0. Instalar dependencias (Python 3.11): `pip install -r requirements.txt`.
