@@ -13,7 +13,7 @@ número se escribe a mano en el código de la web.
 Capítulo 01 - Salario real (salario_real.json):
   - salario_real: índice de salario real OFICIAL del INE (base jul-2008 = 100).
     Jun-1974 y jun-1990 van marcados (no coinciden con IMS / IPC; ver METODOLOGIA.md).
-  - smn_real: CÁLCULO PROPIO. Salario mínimo nacional vigente en el mes
+  - smn_real: CÁLCULO PROPIO, solo desde SMN_DESDE (2010). Salario mínimo nacional vigente en el mes
     (último ajuste con fecha de vigencia <= día 1 del mes) llevado a pesos del
     último mes con IPC:  smn_nominal_mes * IPC_ultimo / IPC_mes.
   - Variaciones: promedio de los últimos 12 meses disponibles contra el
@@ -37,7 +37,10 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIMPIOS = os.path.join(RAIZ, "10_datos_limpios")
 SALIDA = os.path.join(RAIZ, "web", "public", "data")
 ANIOS_COMPARACION = (2010, 2020)
-IPC_BASE = "2022-10"   # "IPC ... base octubre 2022 = 100" (INE)
+IPC_BASE = "2022-10"
+# El salario mínimo anterior a esta fecha no se publica en la página hasta tener una
+# segunda fuente que confirme la serie (decisión del 1/12/2026).
+SMN_DESDE = "2010-01"   # "IPC ... base octubre 2022 = 100" (INE)
 
 
 def leer(nombre, fechas):
@@ -80,6 +83,7 @@ def main():
     # Salario mínimo vigente en cada mes (último ajuste con vigencia <= mes).
     vig = smn.set_index("fecha_vigencia").importe_pesos_uy
     smn_nom = vig.reindex(meses, method="ffill")           # NaN antes de dic-1969
+    smn_nom[smn_nom.index < pd.Timestamp(SMN_DESDE + "-01")] = float("nan")
     smn_real = smn_nom * ipc_ult / ipc[meses]
 
     df = pd.DataFrame({
@@ -111,7 +115,6 @@ def main():
             "smn_real_prom_anio": prom("smn_real", a),
         }
 
-    sin_marca = df[df.nota.isna()].salario_real
     ult_ajuste = smn.iloc[-1]
     cifras = {
         "ultimo_mes": ultimo.strftime("%Y-%m"),
@@ -121,8 +124,9 @@ def main():
         "comparaciones": comparaciones,
         "smn_vigente": {"importe": float(ult_ajuste.importe_pesos_uy),
                         "desde": ult_ajuste.fecha_vigencia.strftime("%Y-%m")},
-        "salario_real_max": {"mes": sin_marca.idxmax().strftime("%Y-%m"), "valor": sin_marca.max()},
-        "salario_real_min": {"mes": sin_marca.idxmin().strftime("%Y-%m"), "valor": sin_marca.min()},
+        "smn_desde": SMN_DESDE,
+        # Años base posibles: con las dos series completas / solo salario real (serie larga).
+        "anios_base_sr": [int(a) for a in anual.index if anual.loc[a, ("salario_real", "count")] == 12],
         "anios_base": [int(a) for a in anual.index
                        if anual.loc[a, ("salario_real", "count")] == 12 and anual.loc[a, ("smn_real", "count")] == 12],
     }

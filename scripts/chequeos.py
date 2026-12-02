@@ -284,8 +284,10 @@ else:
     filas = pd.DataFrame(W["series"])
     ok(len(filas) == len(sr) and (filas.salario_real - sr.salario_real.values).abs().max() < 1e-6,
        f"Web: serie de salario real idéntica a la tabla limpia ({len(filas)} meses)")
-    d = (filas.smn_real - sr.smn_r.values).abs() / sr.smn_r.values
-    ok(d.max() < 1e-8, "Web: salario mínimo real mensual coincide con el recálculo")
+    desde = filas.mes >= W["cifras"]["smn_desde"]
+    d = (filas.smn_real[desde] - sr.smn_r.values[desde.values]).abs() / sr.smn_r.values[desde.values]
+    ok(d.max() < 1e-8 and filas.smn_real[~desde].isna().all(),
+       f"Web: salario mínimo real = recálculo desde {W['cifras']['smn_desde']} y vacío antes")
     ok(W["cifras"]["smn_vigente"]["importe"] == smn.importe_pesos_uy.iloc[-1], "Web: salario mínimo vigente = último ajuste publicado")
     # La página no debe tener cifras escritas a mano. Se permiten los números de capítulo (01-05)
     # y el 100 de la definición de índice ("año base = 100"), que no es un dato.
