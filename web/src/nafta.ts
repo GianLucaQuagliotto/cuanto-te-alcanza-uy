@@ -3,7 +3,7 @@
 import { mean } from "d3-array";
 import { dia, mes, mesLargo, nombreMes, pct, pesos, pesosLitro, sig } from "./formato";
 import { graficoNafta } from "./grafico_nafta";
-import { tablaYCsv, type Columna } from "./tabla";
+import { notaLegible, tablaYCsv, type Columna } from "./tabla";
 import type { DatosNafta, FilaNafta } from "./tipos";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -121,7 +121,7 @@ export async function capituloNafta(anioRef: string, anioRef2: string) {
     [`Nafta súper ($ de ${mes(meta.pesos_de)} por litro)`, (f) => uno(f.precio_real), (f) => f.precio_real],
     ["Litros por salario mínimo", (f) => (f.litros_smn == null ? "—" : uno(f.litros_smn)), (f) => f.litros_smn ?? ""],
     ["Salario real INE (jul-2008 = 100)", (f) => uno(f.salario_real), (f) => f.salario_real],
-    ["Nota", (f) => (f.nota ? "Salario real marcado [sin verificar]" : ""), (f) => f.nota ?? ""],
+    ["Nota", (f) => notaLegible(f.nota), (f) => f.nota ?? ""],
   ];
   tablaYCsv(series, cols, $("tabla-nafta"), $("btn-csv-nafta"), "nafta_uruguay.csv");
 

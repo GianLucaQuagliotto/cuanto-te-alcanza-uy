@@ -98,9 +98,8 @@ export async function capituloAlquiler() {
       id: s, nombre: NOMBRE_SERIE[s], clase: i === 0 ? "serie-sr" : "serie-smn",
       puntos: serie(s).map((f) => ({ mes: f.mes, v: vista === "smn" ? f.en_smn * 100 : f.precio })),
     })),
-    eje: vista === "smn" ? "% de un salario mínimo" : "$ por mes (pesos de cada mes)",
-    fmt: vista === "smn" ? (v) => pct(v, 0) : pesos, fmtEje: vista === "smn" ? (v) => entero(v) : (v) => entero(v),
-    desdeCero: true,
+    eje: vista === "smn" ? "Alquiler promedio, en % de un salario mínimo" : "Alquiler promedio, en $ por mes (pesos de cada mes)",
+    fmt: vista === "smn" ? (v) => pct(v, 0) : pesos, fmtEje: vista === "smn" ? (v) => `${entero(v)} %` : (v) => entero(v),
     descripcion: "Gráfico de líneas: alquiler promedio de los contratos vigentes con garantía, dos series del INE que no se unen.",
     extraTooltip: (m) => {
       const fs = datos.panel.filter((f) => f.mes === m);
@@ -109,10 +108,26 @@ export async function capituloAlquiler() {
     },
   });
   const selPanel = $<HTMLSelectElement>("sel-alq-panel");
-  const gPanel = graficoLineas({ lienzo: $("lienzo-alq-panel"), tooltip: $("tooltip") }, configPanel(selPanel.value));
-  selPanel.addEventListener("change", () => gPanel.actualizar(configPanel(selPanel.value)));
+  const gPanel = graficoLineas({
+    lienzo: $("lienzo-alq-panel"), tooltip: $("tooltip"), rango: $<HTMLInputElement>("rango-panel"),
+    salidaAnio: $<HTMLOutputElement>("salida-panel"), btnPlay: $<HTMLButtonElement>("btn-play-panel"),
+  }, configPanel(selPanel.value));
+  // Nota de la vista en % del salario mínimo: los meses de ajuste del salario mínimo salen de los datos.
+  const ajustesSmn = datos.panel.filter((f, i, xs) => i > 0 && xs[i - 1].serie === f.serie && xs[i - 1].smn !== f.smn).map((f) => f.mes);
+  const mesesAjuste = [...new Set(ajustesSmn)].sort();
+  const enEnero = mesesAjuste.filter((m) => m.endsWith("-01")), otros = mesesAjuste.filter((m) => !m.endsWith("-01"));
+  const cuando = (enEnero.length ? "en enero de cada año" : "") + (otros.length ? `${enEnero.length ? " y en " : "en "}${otros.map(mesLargo).join(", ")}` : "");
+  const notaPanel = () => {
+    const nota = $("alq-panel-nota");
+    nota.hidden = selPanel.value !== "smn";
+    nota.textContent = `El sube y baja de cada año no es estacionalidad del alquiler. El porcentaje cae de golpe cuando se ajusta el ` +
+      `salario mínimo (${cuando}) y entre un ajuste y el siguiente vuelve a subir de a poco, porque los alquileres suben mes a mes ` +
+      `y el salario mínimo queda fijo.`;
+  };
+  notaPanel();
+  selPanel.addEventListener("change", () => { gPanel.actualizar(configPanel(selPanel.value)); notaPanel(); });
   $("alq-panel-rotulo").textContent =
-    `Dos series del INE que no se pueden unir. La serie cerrada (${mes(p.cerrada.desde)} a ${mes(p.cerrada.hasta)}) cubre las garantías ` +
+    `La serie cerrada (${mes(p.cerrada.desde)} a ${mes(p.cerrada.hasta)}) cubre las garantías ` +
     `del Servicio de Garantía de Alquileres y de ANDA, ${p.cobertura.cerrada} según el INE. La serie que empieza en ` +
     `${mes(p.abierta.desde)} suma las garantías de las aseguradoras ${p.cobertura.aseguradoras}, con las que llega a ${p.cobertura.abierta}, ` +
     `y calcula el precio como media recortada. Por eso, en los meses ` +

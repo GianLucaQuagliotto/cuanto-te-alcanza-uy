@@ -7,6 +7,7 @@ import { axisBottom, axisLeft } from "d3-axis";
 import { scaleLinear, scaleUtc } from "d3-scale";
 import { pointer, select } from "d3-selection";
 import { line } from "d3-shape";
+import { alCambiarAlto, altoGrafico } from "./alto";
 import { mes } from "./formato";
 
 export type SerieLinea = { id: string; nombre: string; clase: string; puntos: { mes: string; v: number }[] };
@@ -25,6 +26,12 @@ type Elementos = {
   rango?: HTMLInputElement; salidaAnio?: HTMLOutputElement; btnPlay?: HTMLButtonElement;
 };
 
+// Parte un texto en renglones de hasta n caracteres (por palabras).
+const partir = (texto: string, n: number) => texto.split(" ").reduce<string[]>((rs, p) => {
+  const u = rs.length - 1;
+  if (u >= 0 && (rs[u] + " " + p).length <= n) rs[u] += " " + p; else rs.push(p);
+  return rs;
+}, []);
 const fecha = (m: string) => new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1, 1));
 
 export function graficoLineas(el: Elementos, inicial: ConfigLineas) {
@@ -46,16 +53,19 @@ export function graficoLineas(el: Elementos, inicial: ConfigLineas) {
   function dibujar() {
     const ancho = el.lienzo.clientWidth;
     const angosto = ancho < 640;
-    const alto = angosto ? 320 : 400;
+    const alto = altoGrafico(el.lienzo, angosto);
     const mg = { t: 40, r: angosto ? 92 : 150, b: 30, l: angosto ? 44 : 54 };
     svg.attr("viewBox", `0 0 ${ancho} ${alto}`).attr("width", ancho).attr("height", alto)
       .attr("aria-label", `${cfg.descripcion} Con las flechas se recorren los meses.`);
 
     const todos = merge<{ mes: string; v: number }>(cfg.series.map((s) => s.puntos));
     const x = scaleUtc().domain(extent(todos, (p) => fecha(p.mes)) as [Date, Date]).range([mg.l, ancho - mg.r]);
-    const lo = cfg.ref100 ? Math.min(min(todos, (p) => p.v)!, 100) : cfg.desdeCero ? 0 : min(todos, (p) => p.v)!;
-    const hi = cfg.ref100 ? Math.max(max(todos, (p) => p.v)!, 100) : max(todos, (p) => p.v)!;
-    const y = scaleLinear().domain([lo, hi]).nice().range([alto - mg.b, mg.t]);
+    // Sin ref100 ni desdeCero, el eje se ajusta a los datos con un pequeño respiro arriba y abajo.
+    const vMin = min(todos, (p) => p.v)!, vMax = max(todos, (p) => p.v)!, aire = (vMax - vMin) * 0.06;
+    const lo = cfg.ref100 ? Math.min(vMin, 100) : cfg.desdeCero ? 0 : vMin - aire;
+    const hi = cfg.ref100 ? Math.max(vMax, 100) : cfg.desdeCero ? vMax : vMax + aire;
+    const y = scaleLinear().domain([lo, hi]).range([alto - mg.b, mg.t]);
+    if (cfg.ref100 || cfg.desdeCero) y.nice();
     const vis = cfg.series.map((s) => ({ ...s, puntos: s.puntos.filter((p) => +p.mes.slice(0, 4) <= hasta) }));
     const mesesVis = [...new Set(merge<{ mes: string }>(vis.map((s) => s.puntos)).map((p) => p.mes))].sort();
 
@@ -73,23 +83,31 @@ export function graficoLineas(el: Elementos, inicial: ConfigLineas) {
 
     gSerie.selectAll("*").remove();
     gEtq.selectAll("*").remove();
-    const usadas: number[] = [];
-    for (const s of vis) {
-      if (!s.puntos.length) continue;
+    // Etiqueta directa: último valor visible + nombre, en el margen derecho. Se ordenan por altura y se
+    // separan lo justo para no pisarse; si una queda lejos de su punto, una línea guía las une.
+    const INTERLINEA = 17;
+    const xEtq = ancho - mg.r + 10;
+    const etiquetas = vis.filter((s) => s.puntos.length).map((s) => {
       gSerie.append("path").datum(s.puntos).attr("class", `serie ${s.clase}`)
         .attr("d", line<{ mes: string; v: number }>().x((p) => x(fecha(p.mes))).y((p) => y(p.v)));
-      // Etiqueta directa: nombre + último valor visible, en el margen derecho; se separan si se pisan.
       const ult = s.puntos[s.puntos.length - 1];
-      let ty = y(ult.v) + 4;
-      while (usadas.some((u) => Math.abs(u - ty) < 34)) ty += 34;
-      usadas.push(ty);
-      const t = gEtq.append("text").attr("class", `etq-serie ${s.clase}`).attr("x", ancho - mg.r + 10).attr("y", ty);
-      t.append("tspan").attr("class", "etq-valor").text(cfg.fmt(ult.v));
-      // En pantallas angostas el margen no alcanza para el mes: va solo el nombre (el mes está en el tooltip).
-      t.append("tspan").attr("x", ancho - mg.r + 10).attr("dy", "1.3em").text(angosto ? s.nombre : `${s.nombre} · ${mes(ult.mes)}`);
-      if (x(fecha(ult.mes)) < ancho - mg.r - 4) {
-        gEtq.append("line").attr("class", "linea-foco").attr("x1", x(fecha(ult.mes))).attr("x2", ancho - mg.r + 6)
-          .attr("y1", y(ult.v)).attr("y2", ty - 4);
+      // En pantallas angostas el margen no alcanza para el mes (está en el tooltip) y el nombre se parte en renglones.
+      const largo = `${s.nombre} · ${mes(ult.mes)}`;
+      const nombre = angosto ? partir(s.nombre, 12) : largo.length <= 22 ? [largo] : [s.nombre, mes(ult.mes)];
+      return { s, ult, py: y(ult.v), renglones: [cfg.fmt(ult.v), ...nombre], arriba: 0 };
+    }).sort((a, b) => a.py - b.py);
+    let piso = mg.t - 12;
+    for (const e of etiquetas) { e.arriba = Math.max(e.py - 12, piso); piso = e.arriba + e.renglones.length * INTERLINEA + 6; }
+    const exceso = piso - 6 - (alto - mg.b);
+    if (exceso > 0) for (const e of etiquetas) e.arriba -= exceso;
+    for (const e of etiquetas) {
+      const ty = e.arriba + 12; // línea de base del valor
+      const t = gEtq.append("text").attr("class", `etq-serie ${e.s.clase}`).attr("x", xEtq).attr("y", ty);
+      e.renglones.forEach((r, i) => t.append("tspan").attr("class", i === 0 ? "etq-valor" : null)
+        .attr("x", xEtq).attr("dy", i === 0 ? 0 : INTERLINEA).text(r));
+      const px = x(fecha(e.ult.mes));
+      if (px < ancho - mg.r - 4 || Math.abs(ty - 4 - e.py) > 6) {
+        gEtq.append("line").attr("class", "linea-guia").attr("x1", px).attr("x2", xEtq - 4).attr("y1", e.py).attr("y2", ty - 4);
       }
     }
 
@@ -168,6 +186,7 @@ export function graficoLineas(el: Elementos, inicial: ConfigLineas) {
   el.btnPlay?.addEventListener("click", () => (timer != null ? parar() : reproducir()));
   el.rango?.addEventListener("input", () => { parar(); setHasta(+el.rango!.value); });
   new ResizeObserver(() => dibujar()).observe(el.lienzo);
+  alCambiarAlto(dibujar);
   configurarRango();
 
   return {

@@ -6,6 +6,7 @@ import { axisBottom, axisLeft } from "d3-axis";
 import { scaleLinear, scaleUtc } from "d3-scale";
 import { pointer, select } from "d3-selection";
 import { line } from "d3-shape";
+import { alCambiarAlto, altoGrafico } from "./alto";
 import { indice, mes, pesos, pesosLitro } from "./formato";
 import type { DatosNafta, FilaNafta } from "./tipos";
 
@@ -82,7 +83,7 @@ export function graficoNafta(datos: DatosNafta, anioRef: number, el: {
     const m = METRICAS[metrica];
     const ancho = el.lienzo.clientWidth;
     const angosto = ancho < 640;
-    const alto = angosto ? 340 : 440;
+    const alto = altoGrafico(el.lienzo, angosto);
     const mg = { t: 40, r: angosto ? 84 : 132, b: 30, l: angosto ? 44 : 54 };
     svg.attr("viewBox", `0 0 ${ancho} ${alto}`).attr("width", ancho).attr("height", alto);
 
@@ -193,6 +194,7 @@ export function graficoNafta(datos: DatosNafta, anioRef: number, el: {
   });
   el.btnCompleta.textContent = `Ver serie completa (desde ${anioIni})`;
   new ResizeObserver(() => dibujar()).observe(el.lienzo);
+  alCambiarAlto(dibujar);
 
   recalcular();
   dibujar();

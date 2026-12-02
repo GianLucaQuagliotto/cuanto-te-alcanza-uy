@@ -7,6 +7,7 @@ import { axisBottom, axisLeft } from "d3-axis";
 import { scaleLinear, scaleUtc } from "d3-scale";
 import { pointer, select, type Selection } from "d3-selection";
 import { line } from "d3-shape";
+import { alCambiarAlto, altoGrafico } from "./alto";
 import { indice, mes, pesos } from "./formato";
 import type { DatosSalario, Fila } from "./tipos";
 
@@ -72,7 +73,7 @@ export function graficoSalario(datos: DatosSalario, el: {
   function dibujar() {
     const ancho = el.lienzo.clientWidth;
     const angosto = ancho < 640;
-    const alto = angosto ? 360 : 460;
+    const alto = altoGrafico(el.lienzo, angosto);
     const m = { t: 40, r: angosto ? 108 : 176, b: 30, l: angosto ? 38 : 48 };
     svg.attr("viewBox", `0 0 ${ancho} ${alto}`).attr("width", ancho).attr("height", alto);
 
@@ -203,6 +204,7 @@ export function graficoSalario(datos: DatosSalario, el: {
     opcionesBase(); recalcular(); dibujar();
   });
   new ResizeObserver(() => dibujar()).observe(el.lienzo);
+  alCambiarAlto(dibujar);
 
   opcionesBase();
   recalcular();

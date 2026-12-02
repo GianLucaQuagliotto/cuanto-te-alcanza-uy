@@ -12,7 +12,7 @@ import { graficoSalario } from "./grafico_salario";
 import { capituloAlquiler } from "./alquiler";
 import { capituloCanasta } from "./canasta";
 import { capituloNafta } from "./nafta";
-import { tablaYCsv, type Columna } from "./tabla";
+import { notaLegible, tablaYCsv, type Columna } from "./tabla";
 import type { DatosSalario, Fila } from "./tipos";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -44,6 +44,12 @@ async function iniciar() {
         <span aria-hidden="true" class="flecha">${t.v >= 0 ? "↑" : "↓"}</span>${pctSigno(t.v)}
       </dd>
     </div>`).join("");
+  // Leyenda de una línea: verde/rojo solo en las cifras reales (poder de compra); azul = dato de referencia.
+  const hayBaja = tarjetas.some((t) => t.signo && t.v < 0);
+  $("cifras-leyenda").innerHTML =
+    `<span class="flecha-ley sube">↑</span> verde: mejora real del poder de compra (descontada la inflación)` +
+    (hayBaja ? ` · <span class="flecha-ley baja">↓</span> rojo: pérdida real` : "") +
+    ` · <span class="flecha-ley">↑</span> azul: dato de referencia, no indica mejora ni empeoramiento`;
   $("portada-fuente").textContent =
     `Promedio de ${ventana} frente al promedio de ${ANIO_REF}. Fuente: ${fuentesTxt} (consultado el ${consultado}); elaboración propia.`;
 
@@ -82,7 +88,7 @@ async function iniciar() {
     [`Salario mínimo real ($ de ${mes(meta.pesos_de)})`, (f) => (f.smn_real == null ? "—" : pesos(f.smn_real)), (f) => f.smn_real ?? ""],
     ["IMS nominal (jul-2008 = 100)", (f) => sig(f.ims_nominal), (f) => f.ims_nominal],
     ["IPC (oct-2022 = 100)", (f) => sig(f.ipc), (f) => f.ipc],
-    ["Nota", (f) => (f.nota ? "Marcado [sin verificar]" : ""), (f) => f.nota ?? ""],
+    ["Nota", (f) => notaLegible(f.nota), (f) => f.nota ?? ""],
   ];
   tablaYCsv(series, cols, $("tabla-salario"), $("btn-csv"), "salario_real_uruguay.csv");
 
@@ -127,6 +133,11 @@ async function iniciar() {
     console.error(e);
     $("canasta-titulo").textContent = "No se pudieron cargar los datos de la canasta.";
   });
+  // Con todos los textos puestos (y las fuentes cargadas), los gráficos recalculan su alto.
+  await document.fonts.ready;
+  window.dispatchEvent(new Event("pagina-lista"));
+  // Si se entró con #capítulo, el navegador saltó antes de armar la página: se vuelve a ubicar.
+  if (location.hash.length > 1) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 }
 
 iniciar().catch((e) => {

@@ -30,12 +30,13 @@
       <section id="inicio" class="portada">
         <div class="ancho">
           <p class="volanta" id="portada-volanta"></p>
-          <h1 class="portada__titulo">¿Rendía más la plata antes que ahora?</h1>
+          <h1 class="portada__titulo">¿Rendía más la plata antes?</h1>
           <p class="portada__bajada">
             Salarios y precios en Uruguay, medidos solo con datos oficiales. Compara lo que subieron los sueldos
             con lo que subieron los precios y con lo que cuestan la nafta, el alquiler y la canasta básica de alimentos (INE).
           </p>
           <dl class="cifras" id="cifras-portada"></dl>
+          <p class="cifras-leyenda" id="cifras-leyenda"></p>
           <p class="fuente" id="portada-fuente"></p>
           <a class="empezar" href="#salario">Empezar <span aria-hidden="true">↓</span></a>
         </div>
@@ -224,10 +225,24 @@
                   <option value="pesos">Pesos de cada mes</option>
                 </select>
               </label>
+              <div class="control control--tiempo">
+                <button type="button" id="btn-play-panel" class="boton" aria-pressed="false">
+                  <span aria-hidden="true" class="boton__icono">▶</span> <span class="boton__texto">Reproducir</span>
+                </button>
+                <label class="tiempo">
+                  <span class="sr">Año hasta el que se dibuja</span>
+                  <input type="range" id="rango-panel" />
+                  <output id="salida-panel" for="rango-panel"></output>
+                </label>
+              </div>
             </div>
-            <p class="rotulo-serie" id="alq-panel-rotulo"></p>
+            <details class="rotulo-serie rotulo-serie--plegable">
+              <summary>Dos series del INE que no se pueden unir: ¿por qué?</summary>
+              <p id="alq-panel-rotulo"></p>
+            </details>
             <div class="lienzo" id="lienzo-alq-panel"></div>
             <figcaption>
+              <p class="leyenda-nota" id="alq-panel-nota"></p>
               <p class="fuente" id="alq-panel-fuente"></p>
             </figcaption>
           </figure>
@@ -275,7 +290,7 @@
               <div class="acciones">
                 <details class="tabla-datos">
                   <summary>Ver datos del Censo en tabla</summary>
-                  <div class="tabla-datos__caja" id="tabla-censo" tabindex="0" role="region" aria-label="Censo 2023: tenencia y viviendas desocupadas por departamento"></div>
+                  <div class="tabla-datos__caja tabla-datos__caja--ancha" id="tabla-censo" tabindex="0" role="region" aria-label="Censo 2023: tenencia y viviendas desocupadas por departamento"></div>
                 </details>
                 <button type="button" class="boton boton--sec" id="btn-csv-censo">Descargar CSV del Censo</button>
               </div>
@@ -433,6 +448,11 @@
             <p id="metodo-nafta"></p>
             <p id="metodo-alquiler"></p>
             <p id="metodo-canasta"></p>
+            <p id="metodo-sin-verificar">
+              <strong>[sin verificar]:</strong> marca de un dato oficial que no se pudo contrastar con una segunda fuente o que
+              no coincide con un cálculo independiente. Se muestra tal como lo publica la fuente, sin corregirlo ni
+              rellenarlo, y cada caso dice el motivo (en las tablas, con un asterisco y una nota al pie).
+            </p>
           </div>
           <div class="tabla-fuentes" role="region" aria-label="Fuentes" tabindex="0">
             <table>
