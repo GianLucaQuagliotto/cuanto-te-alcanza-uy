@@ -22,7 +22,7 @@ Este archivo se va escribiendo **a medida que se trabaja**. Es la base de la sec
 Fecha de consulta y huella (SHA-256) de cada archivo: `00_LOG_descargas.csv`.
 
 ## 3. Herramientas
-Descarga: script en Python (solo librería estándar) que acepta únicamente dominios oficiales, valida el tipo de archivo y guarda la huella SHA-256 de cada archivo (también de los ya descargados, para detectar si alguno cambia). Lectura y verificación de fuentes (1/12/2026): Python 3.11.9, pandas 2.3.3, openpyxl 3.1.5, xlrd 2.0.2, lxml 6.2.1, beautifulsoup4 4.15.0 (lista en `requirements.txt`). Visualización: [pendiente: D3 u otra, con versión]. Publicación: [pendiente].
+Descarga: script en Python (solo librería estándar) que acepta únicamente dominios oficiales, valida el tipo de archivo y guarda la huella SHA-256 de cada archivo (también de los ya descargados, para detectar si alguno cambia). Lectura y verificación de fuentes (1/12/2026): Python 3.11.9, pandas 2.3.3, openpyxl 3.1.5, xlrd 2.0.2, lxml 6.2.1, beautifulsoup4 4.15.0 (lista en `requirements.txt`). Página web (1/12/2026): sitio estático con Vite 8.4.0 y TypeScript 7.0.2; gráficos con D3 (d3-array 3.2.5, d3-scale 4.0.3, d3-selection 3.0.1, d3-shape 3.2.1, d3-axis 3.0.1, d3-format 3.1.3); tipografías autoalojadas con @fontsource (Source Serif 4 5.3.1, Inter 5.3.0, IBM Plex Mono 5.3.0); Node 24.15.0. Los datos de la página los genera `scripts/exportar_web.py` en `web/public/data/` y ningún número se escribe a mano en el código de la página. Publicación: Vercel [pendiente de conectar].
 
 ## 4. Limpieza de datos
 Se anota por base: qué problemas se encontraron (valores faltantes, duplicados, cambios de unidad, filas de notas), qué se hizo y por qué. Nada se corrige "a ojo": cada decisión queda acá y en el script.
@@ -56,8 +56,10 @@ Auditoría hecha el 1/12/2026. El script `scripts/limpiar_datos.py` lee los orig
 ## 5. Cálculos y fórmulas
 - Salario real (decisión del 1/12/2026): la página usa la **serie oficial del INE**. Jun-1974 y jun-1990 quedan marcados (no coinciden con IMS ÷ IPC; ver sección 4). La serie recalculada (IMS nominal ÷ IPC, ambos con julio 2008 = 100) se guarda solo como control y no se publica en lugar de la oficial.
 - IPC Interior de agosto 2026: no se usa (posible error del archivo de origen); se vuelve a revisar con una nueva descarga.
-Cada indicador con su fórmula, unidades y base. Ejemplos a documentar cuando se calculen: salario real = salario nominal ÷ IPC (reindexado a una base común); poder de compra en litros = salario ÷ precio por litro (misma moneda y mismo mes).
-[pendiente]
+- Salario mínimo real (cálculo propio, 1/12/2026): para cada mes se toma el importe del último ajuste con fecha de vigencia igual o anterior al día 1 del mes (todos los ajustes rigen desde un día 1) y se lo expresa en pesos del último mes con IPC: `importe × IPC(último mes) ÷ IPC(mes)`. Unidad: pesos uruguayos de octubre 2026. Supuesto: el último ajuste publicado por el INE (julio 2026) sigue vigente hasta octubre 2026; el archivo, descargado el 1/12/2026, no trae ajustes posteriores.
+- Variaciones de la página (1/12/2026): promedio de los últimos 12 meses con datos (nov-2025 a oct-2026) contra el promedio de un año calendario completo (2010 y 2020). Se compara un ciclo de 12 meses contra otro para que no influya en qué mes caen los ajustes salariales (enero y julio), que en una comparación punta a punta mueven el resultado.
+- Año base elegible en el gráfico: cada serie se divide por su promedio en el año elegido y se multiplica por 100. Solo se ofrecen años con los 12 meses de las dos series (1970-2025).
+- Máximo y mínimo señalados en el gráfico: se calculan excluyendo los dos meses marcados (jun-1974 y jun-1990).
 
 ## 6. Verificaciones
 Cada cifra publicada se contrasta con un valor oficial publicado y/o se recalcula por un segundo camino independiente. Se listan acá con fecha y resultado.
@@ -72,6 +74,12 @@ Hechas el 1/12/2026 (limpieza), automatizadas en `scripts/chequeos.py` (55 contr
 - Valores publicados: IPC ene-2026 y jun-2026, IMS dic-2018, may-2020 y may-2021, salario mínimo 1/1/2015, población del Censo.
 - Relectura independiente: los originales se vuelven a leer con otras herramientas (openpyxl, xlrd y expresiones regulares sobre el HTML, sin pasar por pandas) y se comparan valor por valor con las tablas limpias: IPC general (1.072 meses), IMS y salario real (706 meses cada uno), salario mínimo (119 ajustes), IPC de alquiler, nafta y gasoil en las dos bases (576 valores), los 1.274 precios de ANCAP (cantidad y suma), totales de alquileres (4 archivos) y población por departamento. Todo idéntico.
 - Coherencia entre fuentes: Total País por región = IPC general; división Alimentos = rubro 01 del IPC por producto; empalme del general = IPC oficial (≤ 0,0006); salario real oficial = IMS ÷ IPC en 704 de 706 meses; nafta Super 95 de ANCAP vs precio medio del IPC: 0,10 % (dic-2010), 0,20 % (dic-2018), 0,16 % (oct-2022); alquileres: suma y promedio ponderado de departamentos = total; Censo: sumas de hogares y densidad.
+
+Hechas el 1/12/2026 (primera página, capítulo de salario real):
+- Recálculo independiente desde los archivos originales (.xls/.xlsx, sin pasar por las tablas limpias ni por `exportar_web.py`), hecho por separado de quien construyó la página: las 8 variaciones de la página (salario real, salario mínimo real, IMS e IPC, contra 2010 y 2020), los promedios, el máximo (ene-1971) y el mínimo (ago-1984) del salario real y los valores reindexados de oct-2026 coinciden hasta el cuarto decimal.
+- Contraste con publicaciones oficiales: salario mínimo $24.572 desde el 1/1/2026 y $25.383 desde el 1/7/2026 (Decreto 319/025, IMPO, y comunicado de Presidencia): coincide. IMS oct-2026 y ago-2026: las variaciones mensual, acumulada en el año y en 12 meses que publica el INE coinciden con el archivo. IPC oct-2026 = 119,83 (variaciones 0,59 %, 4,82 % y 4,87 %): coincide, pero se leyó del resumen del buscador sobre el informe del INE, no del informe mismo **[revisar en la página del INE]**. El índice de salario real de 2026 no aparece publicado como nivel en la web del INE: se verifica solo por coherencia (IMS ÷ IPC = 146,10 contra 146,11 del archivo en oct-2026).
+- `chequeos.py`, bloque D (13 controles): recalcula las cifras del JSON con otro método (`merge_asof`) y comprueba que `index.html` no tenga cifras escritas a mano. En total pasan 68 controles.
+- Rareza nueva (no afecta a la página, que usa los índices y no esas columnas): en el archivo del IMS algunas variaciones mensuales recientes vienen redondeadas a dos decimales y la variación en 12 meses de may-2026 repite la de abril (recalculada da 5,12 %).
 
 ## 7. Cambios de base y de metodología (y cómo se trataron)
 - IPC: cambio de base a octubre 2022 = 100. La serie por división ya viene en esa base desde 12/2010, sin empalme. Las series por producto vienen en dos archivos (base 2010 y base 2022). Decisión (1/12/2026): se empalman como lo hace el INE con el índice general, encadenando en octubre 2022 (índice base 2010 reescalado para que oct-2022 = 100; desde ahí, la serie base 2022). Advertencia: con la base 2022 cambió la canasta y la definición de los productos (la nafta pasó de pesar 1,6 % a 3,5 % del IPC; cambian nombres y códigos de nafta, gasoil y alquiler). La serie empalmada muestra la variación de precios de cada producto, pero no es una medición idéntica antes y después de 2022.
@@ -96,8 +104,12 @@ Hechas el 1/12/2026 (limpieza), automatizadas en `scripts/chequeos.py` (55 contr
 - Errores puntuales en archivos oficiales (1/12/2026): IPC Interior ago-2026, salario real jun-1974 y jun-1990, precio de la nafta Común del 03/10/1990. Están marcados y no se corrigieron (ver sección 4).
 - Los alquileres del INE no documentan qué contratos cubren, y la serie cerrada y la abierta no se pueden unir.
 - El cuadro de tenencia del Censo es solo nacional: no permite mapa por departamento.
+- Índice Medio de Salarios (nota metodológica del INE, 2008): mide el salario líquido de trabajadores permanentes en relación de dependencia de los sectores público y privado formal; por ley no incluye a trabajadores informales ni zafrales. En el sector privado los estratos de la muestra son, en general, de empresas de 10 o más ocupados. No describe a quienes trabajan por cuenta propia o en la informalidad.
+- El salario real es un promedio: no dice cómo le fue a cada persona ni a cada sector.
+- Salario mínimo real: supone vigente el último ajuste publicado hasta el último mes con IPC (ver sección 5).
 
 ## 9. Registro de cambios
 - 1/12/2026: estructura del documento y verificaciones iniciales de fuentes.
 - 1/12/2026: verificación de fuentes completa (IPC por producto en dos bases y su empalme, precios de ANCAP, unidad del salario mínimo, disponibilidad de precios del súper).
 - 1/12/2026: limpieza y auditoría de todas las bases (sección 4), scripts `limpiar_datos.py` y `chequeos.py`, diccionario de datos.
+- 1/12/2026: primera página (capítulo 01, salario real): `scripts/exportar_web.py`, fórmulas del salario mínimo real y de las variaciones (sección 5), controles de los datos de la web en `chequeos.py` (sección 6).
