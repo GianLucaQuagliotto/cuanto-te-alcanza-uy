@@ -92,7 +92,7 @@ Fuente: `04_Combustibles/PPI_componentes_URSEA_2020-11_a_2026-09.csv`.
 | departamento | nombre con tildes |
 | contratos_vigentes | cantidad de contratos |
 | precio_promedio | pesos uruguayos corrientes por mes |
-Qué contratos cubre cada serie (universo, origen del registro): **[sin verificar]**, el archivo no lo dice.
+Qué contratos cubre cada serie (según los boletines técnicos del INE, 2/12/2026): la **cerrada**, las garantías del Servicio de Garantía de Alquileres (CGN-MEF) y de ANDA, alrededor del 33,5 % de los contratos de alquiler de vivienda; la **abierta**, además fuentes nuevas, alrededor del 55,4 % del mercado (primer semestre 2025), con precio calculado como media recortada al 95 % y cantidades corregidas desde set-2025.
 Fuente: los 4 archivos de `05_Alquileres_INE/`.
 
 ## censo_poblacion.csv — INE, Censo 2023
@@ -110,3 +110,7 @@ Fuente: `06_Censo_2023/Censo2023_poblacion_superficie_densidad_por_departamento.
 | hogares | cantidad de hogares (datos ponderados; las sumas pueden diferir en 1-2 por redondeo, lo avisa el INE) |
 Son **hogares**, no viviendas; no incluye viviendas desocupadas.
 Fuente: `06_Censo_2023/Censo2023_viviendas_por_area_y_tenencia.xlsx` (Cuadro 1).
+
+## departamentos.geojson — IDE Uruguay, límites departamentales (datos del 21/06/2019)
+Un polígono por departamento (lon/lat, WGS84). Propiedades: `codigo_depto` (código INE 01-19), `departamento` (con tildes), `nombre_original` (como viene en el archivo, sin tildes), `hueco_cerrado_m` (metros entre el primer y el último punto del contorno original, que se cerró: Montevideo 1, Durazno 7, Rocha 20; el resto 0), `fecha_datos`.
+El original trae contornos (MultiLineString), no polígonos. Fuente: `11_Mapas_IDE/Limites_departamentales_IDE.geojson`.

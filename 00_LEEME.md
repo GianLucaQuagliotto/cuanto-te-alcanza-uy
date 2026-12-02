@@ -22,6 +22,7 @@ realmente del tipo que dice (Excel, PDF, CSV) y no una página de error.
 | `04_Combustibles` | Precio en surtidor (PVP) de ANCAP 1974-2026 (HTML con tablas); componentes del PPI de URSEA 2020-11 a 2026-09 | La nafta |
 | `05_Alquileres_INE` | Alquileres vigentes por departamento (precio y cantidad, serie cerrada + abierta) | Vivienda |
 | `06_Censo_2023` | Viviendas por área y tenencia; población y densidad por departamento | Vivienda |
+| `11_Mapas_IDE` | Límites departamentales de la IDE (GeoJSON, contornos) | Mapa |
 | `07_ECH_Microdatos`, `08_Credito_Tasas_BCU`, `09_Fase2_Jubilaciones_BPS` | Solo `LEEME_manual.md` (descarga manual) | Ingresos, deuda, fase 2 |
 
 ## Fuentes verificadas (Fase 0, 1/12/2026)
@@ -39,7 +40,8 @@ Cada archivo se abrió y se comprobó contra un valor publicado o por un segundo
 | INE/MTSS – Salario mínimo | `SALARIO_MINIMO_NACIONAL_historico.xls` | 12/1969 – 07/2026 (119 ajustes) | 1/1/2015 = $10.000 (decreto) | Sí |
 | ANCAP – Precio de venta al público | `ANCAP_historico_precios_venta_al_publico_1974-2026.html` | 12/1974 – 12/2026 | Promedio mensual de la nafta súper vs. precio medio de nafta del IPC: dif. máx. 0,40 % en 191 meses (dic-2010 a oct-2026). Cambios de moneda verificados con las normas (IMPO) | Sí |
 | URSEA – Componentes del PPI | `PPI_componentes_URSEA_2020-11_a_2026-09.csv` | 11/2020 – 09/2026 | Solo referencia (no es precio de surtidor) | No (solo contexto) |
-| INE – Alquileres vigentes (cerrada y abierta) | 4 archivos en `05_Alquileres_INE` | cerrada 11/2019 – 03/2026; abierta 09/2025 – 09/2026 | Sin valor publicado contra el que comparar **[sin verificar]**; solo coherencia interna | Sí, como panel aparte |
+| INE – Alquileres vigentes (cerrada y abierta) | 4 archivos en `05_Alquileres_INE` | cerrada 11/2019 – 03/2026; abierta 09/2025 – 09/2026 | Totales = boletines técnicos del INE (set-25, dic-25, mar-26, jun-26, jul-26), exactos; coherencia interna (2/12/2026) | Sí, como panel aparte |
+| IDE – Límites departamentales | `11_Mapas_IDE/Limites_departamentales_IDE.geojson` | datos del 21/06/2019 | 19 contornos; área de cada uno vs Censo ±2,7 % | Sí (mapa); licencia [sin verificar] |
 | INE – Censo 2023 | 2 archivos en `06_Censo_2023` | 2023 | Población: suma de departamentos = 3.499.451 | Sí |
 | MEF – SIPC (súper) | no descargado | 2007 – 09/2026 (catálogo de datos abiertos) | — | Fase 5 (a decidir) |
 
@@ -50,8 +52,8 @@ Cada archivo se abrió y se comprobó contra un valor publicado o por un segundo
 - **Combustibles (ANCAP):** los precios están **en la moneda de cada época**: pesos hasta el 30/6/1975, nuevos pesos (N$ = $ 1.000) desde el 1/7/1975 (Decreto-Ley 14.316, art. 1) y pesos uruguayos ($ = N$ 1.000) desde el 1/3/1993 (Ley 16.226, art. 498; Decreto 636/992, art. 1); verificado con el texto de las normas en IMPO el 1/12/2026 y con los saltos de los datos (1.200 → 1,30 y 2.530 → 2,61). Todo se pasa a pesos uruguayos antes de comparar. Serie de la nafta súper usada en la web: Super → 95 Supra → Super 95 SP → Super 95 30-S (la 95 EcoSupra de 1993-2003 era 2,8-10,3 % más cara). Antes de dic-2010 no hay segunda fuente para comprobar que la lista esté completa; entre el 16/11/1997 y el 13/07/1999 (604 días) no cambia ningún combustible: posible congelamiento o filas faltantes **[sin verificar]**. La tabla histórica tiene 6 eras con productos distintos (Super/Común → 95 Supra/85 Especial → Super 95 SP… → Super 95 30-S), encabezados con columnas vacías, filas repetidas en los cortes (p. ej. 04/04/2014) y `&nbsp;` en las fechas. Los precios incluyen impuestos; el IVA del gasoil y supergás cambió en 2007.
 - **PPI (URSEA):** es el precio de referencia de importación, no el de surtidor, y trae solo 11/2020 a 09/2026 (el catálogo lo rotula "2002-2020", pero ese histórico no está publicado). GLP y Gas Oil 10S repiten la fecha 2026-08-01: ordenar por `fecha_cierre`.
 - **Salario mínimo:** toda la serie está en **pesos uruguayos actuales** (lo dice el encabezado y no hay saltos en 1975 ni 1993). Por eso 1969-1980 da fracciones de peso: no es un error.
-- **Alquileres:** la serie cerrada y la abierta **no se pueden pegar** (en el solapamiento ≈89 mil vs ≈145 mil contratos y ≈3 % más de precio en la abierta). La abierta viene con los meses en orden descendente. Serie larga: componente alquiler del IPC.
-- **Censo, cuadro de viviendas:** son **hogares particulares** por tenencia (sirve para % de inquilinos), datos ponderados; **no trae viviendas vacías**. Si se quiere ese dato, hay que buscar otro cuadro del Censo.
+- **Alquileres:** la serie cerrada y la abierta **no se pueden pegar** (en el solapamiento ≈89 mil vs ≈145 mil contratos y ≈3 % más de precio en la abierta). La abierta viene con los meses en orden descendente. Serie larga: componente alquiler del IPC. Cobertura (boletines del INE): cerrada = garantías SGA + ANDA (≈33,5 % de los contratos); abierta = + fuentes nuevas (≈55,4 %), media recortada al 95 % y cantidades corregidas desde set-2025 (por eso el boletín de abril 2026 ya no coincide con el archivo).
+- **Censo, cuadro de viviendas:** son **hogares particulares** por tenencia (sirve para % de inquilinos), datos ponderados; **no trae viviendas vacías**. No hay tabulado publicado con tenencia ni viviendas desocupadas por departamento (revisado 2/12/2026): solo en los microdatos del Censo (ANDA del INE, con términos de uso). [pendiente: decisión de Gian Luca]
 - **IPC por división:** ya viene en base oct-2022 desde dic-2010; código de división 1 a 13 (leyenda al final del archivo).
 - **Todos los Excel traen títulos y notas arriba y abajo:** hay que saltarlos antes de analizar.
 
@@ -63,4 +65,5 @@ Las tablas limpias están en `10_datos_limpios/` (`python scripts/limpiar_datos.
 - **ANCAP:** en 1974-2003 "Gasoil" ocupa 3 columnas (colspan) → leer con cuidado o Queroseno/Supergás quedan corridos. Precio "1 80,00" (Común, 03/10/1990) ilegible → vacío.
 - **IPC base 2010:** "Cuota mutual particular" y "Tickets de medicamentos" con precio 0 (no publicado); gasoil sin precio medio desde may-2014; índices con 2 decimales.
 - **PPI URSEA:** 2 filas con fecha_vigencia mal (repiten ago-2026).
-- **Censo, tenencia:** solo Total País (no hay por departamento).
+- **Censo, tenencia:** solo Total País (no hay por departamento; ver arriba).
+- **Límites departamentales (IDE):** vienen como contornos (MultiLineString), no polígonos; 3 no cierran por 1-20 m. `limpiar_datos.py` los cierra. El hueco central es el embalse de Rincón del Bonete. La ficha del catálogo dio 404 el 2/12/2026 (licencia sin leer).
