@@ -27,7 +27,7 @@ Descarga: script en Python (solo librería estándar) que acepta únicamente dom
 ## 4. Limpieza de datos
 Se anota por base: qué problemas se encontraron (valores faltantes, duplicados, cambios de unidad, filas de notas), qué se hizo y por qué. Nada se corrige "a ojo": cada decisión queda acá y en el script.
 
-Auditoría hecha el 1/12/2026. El script `scripts/limpiar_datos.py` lee los originales sin modificarlos y escribe 13 tablas en `10_datos_limpios/` (descritas en `10_datos_limpios/DICCIONARIO.md`). Correrlo dos veces produce archivos idénticos byte a byte. Criterio general: un valor dudoso **no se corrige**; se deja como está (o vacío, si es ilegible) y se explica en la columna `nota` de la tabla.
+Auditoría hecha el 1/12/2026. El script `scripts/limpiar_datos.py` lee los originales sin modificarlos y escribe 13 tablas en `10_datos_limpios/` (descritas en `10_datos_limpios/DICCIONARIO.md`). Correrlo dos veces produce archivos idénticos byte a byte. Las tablas limpias (CSV) **no se suben al repositorio** mientras no estén confirmadas las condiciones de uso de cada fuente: son derivadas casi directas de los archivos originales. Cualquiera puede regenerarlas con `scripts/descargar_datos.py` y `scripts/limpiar_datos.py`; solo se publica el diccionario. Criterio general: un valor dudoso **no se corrige**; se deja como está (o vacío, si es ilegible) y se explica en la columna `nota` de la tabla.
 
 **IPC general (1937-2026).** Título y notas arriba y abajo del archivo (se toman solo las filas con fecha). 1.072 meses seguidos, sin huecos ni repetidos, sin faltantes. Los valores de 1937 se ven como "0,0" en Excel, pero son números muy chicos (1,6 × 10⁻⁷): no hay ceros. La variación mensual publicada coincide con la recalculada desde el índice (diferencia máxima 0,003 puntos). 121 meses con variación negativa (deflación), casi todos antes de 1965: se dejan.
 
@@ -54,6 +54,8 @@ Auditoría hecha el 1/12/2026. El script `scripts/limpiar_datos.py` lee los orig
 **Censo 2023.** Población: 19 departamentos, suman 3.499.451; densidad = población ÷ área (exacta). El código de departamento se lee como texto ("01"). Hogares por tenencia: es un cuadro **solo del Total País** (no por departamento), con jerarquía (subcategorías dentro de Propietario y de Usufructuario, y "Ignorado" en dos niveles). Se reconstruye la jerarquía en columnas `nivel` y `tenencia_padre`. Las sumas difieren en 1-2 hogares por el redondeo de los datos ponderados (lo aclara la nota del INE). Urbana + Rural = Total exacto. Inquilinos: 348.768 de 1.373.546 hogares (25,4 %).
 
 ## 5. Cálculos y fórmulas
+- Salario real (decisión del 1/12/2026): la página usa la **serie oficial del INE**. Jun-1974 y jun-1990 quedan marcados (no coinciden con IMS ÷ IPC; ver sección 4). La serie recalculada (IMS nominal ÷ IPC, ambos con julio 2008 = 100) se guarda solo como control y no se publica en lugar de la oficial.
+- IPC Interior de agosto 2026: no se usa (posible error del archivo de origen); se vuelve a revisar con una nueva descarga.
 Cada indicador con su fórmula, unidades y base. Ejemplos a documentar cuando se calculen: salario real = salario nominal ÷ IPC (reindexado a una base común); poder de compra en litros = salario ÷ precio por litro (misma moneda y mismo mes).
 [pendiente]
 
