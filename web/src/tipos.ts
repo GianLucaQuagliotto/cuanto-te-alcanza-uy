@@ -6,7 +6,6 @@ export interface Fila {
   smn_nominal: number | null; // pesos uruguayos actuales
   ims_nominal: number;
   ipc: number;
-  nota?: string; // mes marcado [sin verificar]
 }
 
 export interface Fuente {
@@ -31,8 +30,7 @@ export interface FilaNafta {
   precio_real: number; // $ de meta.pesos_de por litro
   smn_real: number | null; // salario mínimo en $ de meta.pesos_de, desde cifras.smn_desde
   litros_smn: number | null; // salario mínimo ÷ precio del mes, desde cifras.smn_desde
-  salario_real: number; // índice oficial INE (el del capítulo 01)
-  nota?: string; // mes del salario real marcado [sin verificar]
+  salario_real: number; // serie del INE, jul-2008 = 100; IMS ÷ IPC en 2 meses (la del capítulo 01)
 }
 
 export interface DatosNafta {
@@ -71,6 +69,10 @@ export interface DatosNafta {
 export interface DatosSalario {
   meta: { generado: string; pesos_de: string; ipc_base_actual: string; fuentes: Fuente[] };
   cifras: {
+    contraste_ine: {
+      meses: number; coinciden: number; dif_max_resto_pct: number;
+      diferencias: { mes: string; ine: number; recalculado: number; dif: number; dif_pct: number }[];
+    };
     ultimo_mes: string;
     ventana_reciente: { desde: string; hasta: string };
     salario_real_prom_reciente: number;
@@ -90,8 +92,7 @@ export interface FilaAlquilerIpc {
   ipc_alquiler: number; // índice "alquiler" del IPC, base oct-2022 = 100 (empalme del INE)
   ipc: number; // IPC general, base oct-2022 = 100
   alquiler_real: number; // ipc_alquiler ÷ ipc (la web lo lleva a año base = 100)
-  salario_real: number; // índice oficial INE (el del capítulo 01)
-  nota?: string;
+  salario_real: number; // serie del INE, jul-2008 = 100; IMS ÷ IPC en 2 meses (la del capítulo 01)
 }
 export interface FilaPanel {
   serie: "cerrada" | "abierta"; // NO comparables entre sí: nunca se unen
@@ -162,7 +163,6 @@ export interface FilaAlimentosIpc {
   ims_nominal: number;
   alimentos_real: number; // ipc_alimentos ÷ ipc (la web lo lleva a año base = 100)
   salario_real: number;
-  nota?: string;
 }
 export interface FilaCba {
   mes: string;

@@ -229,6 +229,33 @@ ok(malos.fecha.dt.strftime("%Y-%m").tolist() == ["1974-06", "1990-06"],
    f"Salario real oficial = IMS/IPC (dif. ≤0,1 %) en {len(ims) - len(malos)} de {len(ims)} meses; excepciones conocidas: {malos.fecha.dt.strftime('%Y-%m').tolist()}")
 ok((ims.nota.fillna("") != "").sum() == 2, "Salario real: las 2 excepciones están marcadas [sin verificar]")
 
+# Salario real que usa la web (decisión del 2/12/2026): serie publicada por el INE, salvo jun-1974 y
+# jun-1990, donde se usa IMS nominal ÷ IPC (julio 2008 = 100). IMS ÷ IPC se recalcula acá por otro camino
+# (merge por fecha y base tomada de la fila de jul-2008) y se compara con la del INE.
+_m = ims[["fecha", "ims_nominal"]].merge(ipc[["fecha", "indice"]], on="fecha", how="left")
+_b = _m[_m.fecha == pd.Timestamp("2008-07-01")].iloc[0]
+_sr_f = (_m.ims_nominal / _b.ims_nominal) / (_m.indice / _b.indice) * 100
+_d = (_sr_f / ims.salario_real - 1) * 100
+# Serie de la web: la del INE, con IMS ÷ IPC solo en los meses distintos.
+ims["sr_web"] = ims.salario_real.where(_d.abs() <= 0.06, _sr_f)
+_fuera = ims.fecha[_d.abs() > 0.06].dt.strftime("%Y-%m").tolist()
+ok(_fuera == ["1974-06", "1990-06"],
+   f"IMS ÷ IPC = salario real del INE (dif. ≤0,06 %) en {len(ims) - len(_fuera)} de {len(ims)} meses; distintos: {_fuera}")
+_dk = dict(zip(ims.fecha.dt.strftime("%Y-%m"), zip(ims.salario_real, ims.sr_web)))
+ok(round(_dk["1974-06"][0], 2) == 170.15 and round(_dk["1974-06"][1], 2) == 162.28
+   and round(_dk["1990-06"][0], 2) == 94.82 and round(_dk["1990-06"][1], 2) == 100.18,
+   "Diferencias conocidas (METODOLOGIA): jun-1974 INE 170,15 vs IMS÷IPC 162,28; jun-1990 INE 94,82 vs IMS÷IPC 100,18")
+# Lo que afirma Metodología: en esos meses el IMS y el IPC son coherentes con sus variaciones publicadas
+# y el mes siguiente vuelve a coincidir.
+_ip = ipc.set_index("fecha")
+_ii = ims.set_index("fecha")
+_coh = all(abs(_ii.ims_nominal.pct_change()[pd.Timestamp(m)] * 100 - _ii.ims_nominal_var_pct[pd.Timestamp(m)]) < 0.01
+           and abs(_ip.indice.pct_change()[pd.Timestamp(m)] * 100 - _ip.var_mensual_pct[pd.Timestamp(m)]) < 0.01
+           and abs(_d[ims.fecha == pd.Timestamp(m) + pd.DateOffset(months=1)].iloc[0]) <= 0.06
+           for m in ("1974-06-01", "1990-06-01"))
+ok(_coh, "Jun-1974 y jun-1990: variación publicada del IMS y del IPC = la de sus índices, y julio vuelve a coincidir")
+ok((ims.sr_web == ims.salario_real).sum() == len(ims) - 2, "Salario real web = serie del INE salvo 2 meses (IMS ÷ IPC)")
+
 # Nafta: ANCAP vs precio medio del IPC (dos caminos)
 sup = pvp[pvp.producto_original.isin(["Super 95 SP", "Super 95-SP", "Super 95- 30-S", "Super 95-30S"])].sort_values("fecha_vigencia")
 for f in ("2010-12-01", "2018-12-01", "2022-10-01"):
@@ -271,7 +298,7 @@ if not os.path.exists(ruta_json):
     ok(False, "falta web/public/data/salario_real.json (correr scripts/exportar_web.py)")
 else:
     W = json.load(open(ruta_json, encoding="utf-8"))
-    sr = ims[["fecha", "salario_real", "ims_nominal"]].merge(ipc[["fecha", "indice"]], on="fecha")
+    sr = ims[["fecha", "sr_web", "ims_nominal"]].rename(columns={"sr_web": "salario_real"}).merge(ipc[["fecha", "indice"]], on="fecha")
     sr = pd.merge_asof(sr.sort_values("fecha"), smn.rename(columns={"fecha_vigencia": "fecha"}).sort_values("fecha"),
                        on="fecha", direction="backward")
     u = sr.fecha.max()
@@ -288,7 +315,8 @@ else:
             ok(abs(v - c[clave]) < 1e-9, f"Web: {clave} vs {anio} = {c[clave]:.4f} (recalculado {v:.4f})")
     filas = pd.DataFrame(W["series"])
     ok(len(filas) == len(sr) and (filas.salario_real - sr.salario_real.values).abs().max() < 1e-6,
-       f"Web: serie de salario real idéntica a la tabla limpia ({len(filas)} meses)")
+       f"Web: serie de salario real = INE con IMS ÷ IPC en 2 meses ({len(filas)} meses)")
+    ok(all("nota" not in f for f in W["series"]), "Web: la serie del capítulo 01 no trae notas ni marcas")
     desde = filas.mes >= W["cifras"]["smn_desde"]
     d = (filas.smn_real[desde] - sr.smn_r.values[desde.values]).abs() / sr.smn_r.values[desde.values]
     ok(d.max() < 1e-8 and filas.smn_real[~desde].isna().all(),
@@ -348,8 +376,8 @@ else:
     # Definición única: cociente de promedios (salario real promedio ÷ precio real promedio del período).
     fn["real"], fn["anio"] = real, fn.fecha.dt.year
     fn["smnr"] = smn_m.importe_pesos_uy.where(fn.mes >= N["cifras"]["smn_desde"]).values * ipcs[u] / ipcs[fn.fecha].values
-    fn["sr"] = fn[["fecha"]].merge(ims[["fecha", "salario_real"]], on="fecha", how="left").salario_real.values
-    ok((fn.salario_real - fn.sr).abs().max() < 1e-6, "Nafta web: salario real = serie oficial del INE (la del capítulo 01)")
+    fn["sr"] = fn[["fecha"]].merge(ims[["fecha", "sr_web"]], on="fecha", how="left").sr_web.values
+    ok((fn.salario_real - fn.sr).abs().max() < 1e-6, "Nafta web: salario real = la del capítulo 01")
     ven = fn[fn.fecha > u - pd.DateOffset(months=12)]
     ok(abs(N["cifras"]["litros_smn_prom_reciente"] - ven.smnr.mean() / ven.real.mean()) < 1e-8,
        f"Nafta web: litros por salario mínimo (12 meses) = promedio del salario mínimo real ÷ promedio del precio real "
@@ -416,8 +444,8 @@ else:
     ok(((fa.ipc_alquiler / rec.reindex(fa.index) - 1).abs() < 1e-8).all(),
        f"Alquiler web: índice del IPC = empalme rehecho desde base 2010 y base 2022 ({len(fa)} meses)")
     ok((fa.ipc - I.reindex(fa.index)).abs().max() < 1e-6, "Alquiler web: IPC general = serie oficial")
-    sr_of = ims.set_index("fecha").salario_real
-    ok((fa.salario_real - sr_of.reindex(fa.index)).abs().max() < 1e-6, "Alquiler web: salario real = serie oficial del INE")
+    sr_of = ims.set_index("fecha").sr_web
+    ok((fa.salario_real - sr_of.reindex(fa.index)).abs().max() < 1e-6, "Alquiler web: salario real = la del capítulo 01")
     real = rec.reindex(fa.index) / I.reindex(fa.index)
     u = fa.index.max()
     ven = fa.index[fa.index > u - pd.DateOffset(months=12)]
@@ -686,9 +714,9 @@ else:
                    abs(r_["int"] - c17.loc[pd.Timestamp(r_["mes"] + "-01"), "Interior"]) < 1e-5 and r_["smn"] == smv(pd.Timestamp(r_["mes"] + "-01"))
                    for r_ in C["cba"])
     ok(serie_ok and len(C["cba"]) == len(c17), f"Canasta web: serie de {len(C['cba'])} meses = planilla del INE y salario mínimo vigente")
-    # Poder de compra en comida: recálculo desde IPC por división, IPC general y salario real oficial
+    # Poder de compra en comida: recálculo desde IPC por división, IPC general y salario real del capítulo 01
     al_r = (d01 / I).dropna()
-    sr_ = ims.set_index("fecha").salario_real     # (R se reutiliza como radio terrestre en la sección del mapa)
+    sr_ = ims.set_index("fecha").sr_web     # (R se reutiliza como radio terrestre en la sección del mapa)
     mm_ = al_r.index[al_r.index.isin(sr_.dropna().index)]
     fu = mm_[-1]
     u12 = mm_[(mm_ > fu - pd.DateOffset(months=12))]

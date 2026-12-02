@@ -11,8 +11,9 @@ Todas las cifras que aparecen en la página salen de estos archivos: ningún
 número se escribe a mano en el código de la web.
 
 Capítulo 01 - Salario real (salario_real.json):
-  - salario_real: índice de salario real OFICIAL del INE (base jul-2008 = 100).
-    Jun-1974 y jun-1990 van marcados (no coinciden con IMS / IPC; ver METODOLOGIA.md).
+  - salario_real: serie publicada por el INE (base jul-2008 = 100) en todos los meses, salvo los dos en
+    que no coincide con IMS nominal ÷ IPC (jun-1974 y jun-1990): ahí se usa IMS ÷ IPC (decisión del
+    2/12/2026; METODOLOGIA.md, «Diferencias conocidas»).
   - smn_real: CÁLCULO PROPIO, solo desde SMN_DESDE (2010). Salario mínimo nacional vigente en el mes
     (último ajuste con fecha de vigencia <= día 1 del mes) llevado a pesos del
     último mes con IPC:  smn_nominal_mes * IPC_ultimo / IPC_mes.
@@ -74,13 +75,36 @@ def ajustes_salariales(ims_nominal):
             "ims_var_media_meses_ajuste": [float(pm[m]) for m in top], "ims_var_media_otros_max": float(pm.drop(top).max())}
 
 
+SR_BASE = "2008-07"     # base del IMS y del salario real del INE (julio 2008 = 100)
+
+
+SR_TOLERANCIA_PCT = 0.06  # diferencia máxima entre INE e IMS ÷ IPC atribuible al redondeo
+SR_DIFERENCIAS = ["1974-06", "1990-06"]   # meses en que el INE no coincide con IMS ÷ IPC
+
+
+def leer_salario(ipc):
+    """IMS del INE con salario_real = serie publicada por el INE, salvo en los meses que no coinciden con
+    IMS nominal ÷ IPC (ambos con julio 2008 = 100, la definición del INE): ahí se usa IMS ÷ IPC
+    (decisión del 2/12/2026; ver METODOLOGIA.md, «Diferencias conocidas»). Guarda las dos versiones."""
+    t = leer("ims_nominal_real", ["fecha"]).set_index("fecha")
+    b = pd.Timestamp(SR_BASE + "-01")
+    t = t[t.index.isin(ipc.index)].copy()
+    t["sr_ine"] = t.salario_real
+    t["sr_formula"] = (t.ims_nominal / t.ims_nominal[b]) / (ipc[t.index] / ipc[b]) * 100
+    dif = (t.sr_formula / t.sr_ine - 1) * 100
+    distintos = dif.index[dif.abs() > SR_TOLERANCIA_PCT]
+    assert [f.strftime("%Y-%m") for f in distintos] == SR_DIFERENCIAS, f"cambiaron los meses distintos: {list(distintos)}"
+    t.loc[distintos, "salario_real"] = t.sr_formula[distintos]
+    return t.drop(columns=["nota"])
+
+
 def var_pct(nuevo, viejo):
     return (nuevo / viejo - 1) * 100
 
 
 def main():
-    ims = leer("ims_nominal_real", ["fecha"]).set_index("fecha")
     ipc = leer("ipc_general", ["fecha"]).set_index("fecha").indice
+    ims = leer_salario(ipc)
     smn = leer("salario_minimo", ["fecha_vigencia"]).sort_values("fecha_vigencia")
     assert (smn.fecha_vigencia.dt.day == 1).all(), "un ajuste del salario mínimo no rige desde el día 1"
 
@@ -103,7 +127,6 @@ def main():
         "smn_real": smn_real,
         "ims_nominal": ims.ims_nominal[meses],
         "ipc": ipc[meses],
-        "nota": ims.nota[meses],
     })
 
     # ---------------------------------------------------------------- cifras
@@ -126,9 +149,21 @@ def main():
             "smn_real_prom_anio": prom("smn_real", a),
         }
 
+    # Contraste del salario real publicado por el INE con IMS ÷ IPC: meses que difieren más que el redondeo.
+    sr_ine, sr_f = ims.sr_ine[meses], ims.sr_formula[meses]
+    dif = (sr_f / sr_ine - 1) * 100
+    distintos = dif[dif.abs() > SR_TOLERANCIA_PCT].index
+    contraste_ine = {
+        "meses": int(len(dif)), "coinciden": int(len(dif) - len(distintos)),
+        "dif_max_resto_pct": float(dif.drop(distintos).abs().max()),
+        "diferencias": [{"mes": f.strftime("%Y-%m"), "ine": float(sr_ine[f]), "recalculado": float(sr_f[f]),
+                         "dif": float(sr_f[f] - sr_ine[f]), "dif_pct": float(dif[f])} for f in distintos],
+    }
+
     ult_ajuste = smn.iloc[-1]
     cifras = {
         "ultimo_mes": ultimo.strftime("%Y-%m"),
+        "contraste_ine": contraste_ine,
         "ventana_reciente": {"desde": u12.index[0].strftime("%Y-%m"), "hasta": ultimo.strftime("%Y-%m")},
         "salario_real_prom_reciente": u12.salario_real.mean(),
         "smn_real_prom_reciente": u12.smn_real.mean(),
@@ -170,8 +205,7 @@ def main():
              "smn_real": sig(r.smn_real),
              "smn_nominal": sig(r.smn_nominal),
              "ims_nominal": sig(r.ims_nominal),
-             "ipc": sig(r.ipc),
-             **({"nota": r.nota} if isinstance(r.nota, str) else {})}
+             "ipc": sig(r.ipc)}
             for f, r in df.iterrows()
         ],
     }
@@ -221,7 +255,7 @@ def nafta():
     pvp = leer("pvp_combustibles", ["fecha_vigencia"])
     assert pvp.conversion_verificada.all()
     ipc = leer("ipc_general", ["fecha"]).set_index("fecha").indice
-    tims = leer("ims_nominal_real", ["fecha"]).set_index("fecha")
+    tims = leer_salario(ipc)
     smn = leer("salario_minimo", ["fecha_vigencia"]).set_index("fecha_vigencia").importe_pesos_uy.sort_index()
 
     vig = precio_vigente(pvp, CADENA_NAFTA)
@@ -240,15 +274,14 @@ def nafta():
         "precio_real": precio_real,
         "smn_real": smn_real,
         "litros_smn": smn_real / precio_real,                    # = salario mínimo ÷ precio del mes
-        "salario_real": tims.salario_real[meses],                # serie oficial del INE (capítulo 01)
+        "salario_real": tims.salario_real[meses],                # la del capítulo 01 (INE; IMS ÷ IPC en 2 meses)
         "ims_nominal": tims.ims_nominal[meses],
-        "nota": tims.nota[meses],
         "precio_alt": precio_alt,
     })
 
     u12 = df.loc[ultimo - pd.DateOffset(months=11):ultimo]
     assert len(u12) == 12
-    anual = df.drop(columns=["nota", "ims_nominal"]).groupby(df.index.year).agg(["mean", "count"])
+    anual = df.drop(columns=["ims_nominal"]).groupby(df.index.year).agg(["mean", "count"])
 
     def prom(col, anio):
         assert anual.loc[anio, (col, "count")] == 12, f"{col} {anio} incompleto"
@@ -359,8 +392,7 @@ def nafta():
              "precio_real": sig(r.precio_real),
              "smn_real": sig(r.smn_real),
              "litros_smn": sig(r.litros_smn),
-             "salario_real": sig(r.salario_real),
-             **({"nota": r.nota} if isinstance(r.nota, str) else {})}
+             "salario_real": sig(r.salario_real)}
             for f, r in df.iterrows()
         ],
     }
@@ -478,7 +510,7 @@ def censo_por_depto():
 def alquiler():
     emp = leer("ipc_producto_empalme", ["fecha"])
     ipc = leer("ipc_general", ["fecha"]).set_index("fecha").indice
-    tims = leer("ims_nominal_real", ["fecha"]).set_index("fecha")
+    tims = leer_salario(ipc)
     smn = leer("salario_minimo", ["fecha_vigencia"]).set_index("fecha_vigencia").importe_pesos_uy.sort_index()
     alq = leer("alquileres", ["fecha"])
     alq["codigo_depto"] = alq.codigo_depto.astype(int).map(lambda c: f"{c:02d}")
@@ -489,7 +521,7 @@ def alquiler():
     assert len(pd.date_range(meses[0], meses[-1], freq="MS")) == len(meses)
     ultimo = meses[-1]
     df = pd.DataFrame({"ipc_alquiler": ia[meses], "ipc": ipc[meses], "salario_real": tims.salario_real[meses],
-                       "ims_nominal": tims.ims_nominal[meses], "nota": tims.nota[meses]})
+                       "ims_nominal": tims.ims_nominal[meses]})
     df["alquiler_real"] = df.ipc_alquiler / df.ipc          # en unidades de IPC; la web lo pasa a año base = 100
     u12 = df.loc[ultimo - pd.DateOffset(months=11):ultimo]
     assert len(u12) == 12
@@ -617,8 +649,7 @@ def alquiler():
         },
         "cifras": cifras,
         "ipc": [{"mes": f.strftime("%Y-%m"), "ipc_alquiler": sig(r.ipc_alquiler), "ipc": sig(r.ipc), "ims_nominal": sig(r.ims_nominal),
-                 "alquiler_real": sig(r.alquiler_real), "salario_real": sig(r.salario_real),
-                 **({"nota": r.nota} if isinstance(r.nota, str) else {})} for f, r in df.iterrows()],
+                 "alquiler_real": sig(r.alquiler_real), "salario_real": sig(r.salario_real)} for f, r in df.iterrows()],
         "panel": panel,
         "departamentos": deptos,
     }
@@ -661,7 +692,7 @@ URL_MET_POBREZA = ("https://www5.ine.gub.uy/documents/Demograf%C3%ADayEESS/PDF/E
 def canasta():
     div = leer("ipc_division", ["fecha"])
     ipc = leer("ipc_general", ["fecha"]).set_index("fecha").indice
-    tims = leer("ims_nominal_real", ["fecha"]).set_index("fecha")
+    tims = leer_salario(ipc)
     smn = leer("salario_minimo", ["fecha_vigencia"]).set_index("fecha_vigencia").importe_pesos_uy.sort_index()
     cb = leer("canasta_basica_ine", ["fecha"])
     cb = cb[(cb.metodologia == 2017) & (cb.canasta == "cba")].pivot(index="fecha", columns="region", values="valor")
@@ -673,7 +704,7 @@ def canasta():
     assert len(pd.date_range(meses[0], meses[-1], freq="MS")) == len(meses)
     ultimo = meses[-1]
     df = pd.DataFrame({"ipc_alimentos": ia[meses], "ipc": ipc[meses], "salario_real": tims.salario_real[meses],
-                       "ims_nominal": tims.ims_nominal[meses], "nota": tims.nota[meses]})
+                       "ims_nominal": tims.ims_nominal[meses]})
     df["alimentos_real"] = df.ipc_alimentos / df.ipc
     u12 = df.loc[ultimo - pd.DateOffset(months=11):ultimo]
     assert len(u12) == 12
@@ -745,8 +776,7 @@ def canasta():
         },
         "cifras": cifras,
         "ipc": [{"mes": f.strftime("%Y-%m"), "ipc_alimentos": sig(r.ipc_alimentos), "ipc": sig(r.ipc), "ims_nominal": sig(r.ims_nominal),
-                 "alimentos_real": sig(r.alimentos_real), "salario_real": sig(r.salario_real),
-                 **({"nota": r.nota} if isinstance(r.nota, str) else {})} for f, r in df.iterrows()],
+                 "alimentos_real": sig(r.alimentos_real), "salario_real": sig(r.salario_real)} for f, r in df.iterrows()],
         "cba": [{"mes": f.strftime("%Y-%m"), "mvd": sig(r.mvd), "int": sig(r["int"]), "smn": float(r.smn)} for f, r in cba.iterrows()],
     }
     ruta = os.path.join(SALIDA, "canasta.json")

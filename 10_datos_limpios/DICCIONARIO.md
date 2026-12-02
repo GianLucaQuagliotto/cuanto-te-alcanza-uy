@@ -57,7 +57,7 @@ Es **cálculo propio** (mismo método que usa el INE para el índice general; co
 | salario_real_privado, salario_real_publico | idem por sector (desde 01/1996) |
 | salario_real_recalculado | **cálculo propio**: ims_nominal ÷ (IPC ÷ IPC de jul-2008) |
 | dif_recalculo_pct | (recalculado ÷ oficial − 1) × 100 |
-| nota | jun-1974 y jun-1990: el oficial no coincide con IMS/IPC **[sin verificar]** |
+| nota | jun-1974 y jun-1990: el oficial no coincide con IMS/IPC **[sin verificar]** (en esos dos meses la web usa IMS ÷ IPC desde el 2/12/2026; ver METODOLOGIA.md, «Diferencias conocidas») |
 Fuente: los 3 archivos `02_Salarios_IMS_y_Minimo/IMS_*.xls`.
 
 ## salario_minimo.csv — INE/MTSS, Salario Mínimo Nacional (12/1969 – 07/2026)

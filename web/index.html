@@ -76,7 +76,6 @@
                 Los saltos del salario mínimo se deben a que se ajusta una o dos veces por año: sube en el mes del
                 ajuste y, entre un ajuste y el siguiente, la inflación lo va erosionando en términos reales.
               </p>
-              <p class="leyenda-nota" id="salario-nota-marcados" hidden></p>
               <p class="fuente" id="salario-fuente"></p>
               <div class="acciones">
                 <details class="tabla-datos">
@@ -427,7 +426,6 @@
             </li>
             <li id="limite-smn"></li>
             <li id="limite-smn-desde"></li>
-            <li id="limite-marcados"></li>
             <li id="limite-nafta"></li>
             <li id="limite-alquiler"></li>
             <li id="limite-censo"></li>
@@ -447,13 +445,21 @@
           <h2 id="metodologia-titulo" class="titular">De dónde sale cada número</h2>
           <div class="texto">
             <p id="metodo-calculos"></p>
+            <h3 class="metodo-sub">Diferencias conocidas</h3>
+            <p>Meses en que el salario real publicado por el INE no coincide con la fórmula de arriba (índice con la misma base). En estos meses la página usa el valor recalculado.</p>
+            <div class="tabla-fuentes" role="region" aria-label="Diferencias conocidas" tabindex="0">
+              <table>
+                <thead><tr><th>Mes</th><th>Publicado por el INE (no se usa)</th><th>IMS ÷ IPC (el que usa la página)</th><th>Diferencia</th></tr></thead>
+                <tbody id="tabla-diferencias"></tbody>
+              </table>
+            </div>
             <p id="metodo-nafta"></p>
             <p id="metodo-alquiler"></p>
             <p id="metodo-canasta"></p>
             <p id="metodo-sin-verificar">
               <strong>[sin verificar]:</strong> marca de un dato oficial que no se pudo contrastar con una segunda fuente o que
               no coincide con un cálculo independiente. Se muestra tal como lo publica la fuente, sin corregirlo ni
-              rellenarlo, y cada caso dice el motivo (en las tablas, con un asterisco y una nota al pie).
+              rellenarlo, y cada caso dice qué valor es, contra qué se comparó y cuánto difiere.
             </p>
           </div>
           <div class="tabla-fuentes" role="region" aria-label="Fuentes" tabindex="0">

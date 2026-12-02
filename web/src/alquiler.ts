@@ -61,7 +61,7 @@ export async function capituloAlquiler() {
       descripcion: `Gráfico de líneas: salario real y alquiler real (descontada la inflación), ${A1} = 100.`,
     };
   const notasIpc: Record<string, string> = {
-    real: `Alquiler real: índice de alquiler del IPC ÷ IPC general (cálculo propio). Salario real: serie oficial del INE (la del capítulo 01). Promedio de ${A1} = 100.`,
+    real: `Alquiler real: índice de alquiler del IPC ÷ IPC general (cálculo propio). Salario real: serie del INE (la del capítulo 01). Promedio de ${A1} = 100.`,
     poder: `Salario real ÷ alquiler real (cálculo propio): cuánto alquiler paga el salario promedio. Por encima de 100, paga más que en ${A1}.`,
   };
   const selIpc = $<HTMLSelectElement>("sel-alq-ipc");

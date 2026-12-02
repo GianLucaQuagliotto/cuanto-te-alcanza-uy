@@ -135,8 +135,7 @@ export function graficoNafta(datos: DatosNafta, anioRef: number, el: {
         <p class="tt-mes">${mes(p.f.mes)}</p>
         <p><span class="tt-marca serie-sr"></span>${m.eje.split(",")[0]} <strong>${m.fmt(p.v)}</strong></p>
         <p class="tt-chico">Litro de nafta súper: ${nominal} de ese mes = ${pesosLitro(p.f.precio_real)} de ${pesosDe}</p>
-        ${p.f.litros_smn != null ? `<p class="tt-chico">Un salario mínimo compraba ${entero(p.f.litros_smn)} litros</p>` : ""}
-        ${p.f.nota && metrica === "poder" ? `<p class="tt-chico">Mes [sin verificar]: el salario real oficial no coincide con índice de salarios ÷ IPC.</p>` : ""}`;
+        ${p.f.litros_smn != null ? `<p class="tt-chico">Un salario mínimo compraba ${entero(p.f.litros_smn)} litros</p>` : ""}`;
       el.tooltip.hidden = false;
       const caja = el.lienzo.getBoundingClientRect();
       const tw = el.tooltip.offsetWidth;

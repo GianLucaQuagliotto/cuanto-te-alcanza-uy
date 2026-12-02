@@ -24,7 +24,7 @@ const SERIES = [
 export function graficoSalario(datos: DatosSalario, el: {
   lienzo: HTMLElement; tooltip: HTMLElement; selBase: HTMLSelectElement; rango: HTMLInputElement;
   salidaAnio: HTMLOutputElement; btnPlay: HTMLButtonElement; btnCompleta: HTMLButtonElement;
-  nota: HTMLElement; notaMarcados: HTMLElement;
+  nota: HTMLElement;
 }) {
   const filas = datos.series;
   const anioIni = +filas[0].mes.slice(0, 4);
@@ -67,7 +67,6 @@ export function graficoSalario(datos: DatosSalario, el: {
     el.nota.textContent =
       `Índices mensuales; el promedio del año base vale 100. El salario mínimo se muestra desde ${anioSmn}` +
       (conSmn() ? "." : `: con un año base anterior no se dibuja.`);
-    el.notaMarcados.hidden = !completa;
   }
 
   function dibujar() {
@@ -146,7 +145,6 @@ export function graficoSalario(datos: DatosSalario, el: {
         <p><span class="tt-marca serie-sr"></span>Salario real <strong>${indice(p.sr)}</strong></p>
         ${p.smn != null ? `<p><span class="tt-marca serie-smn"></span>Salario mínimo real <strong>${indice(p.smn)}</strong></p>
         <p class="tt-chico">Salario mínimo: ${pesos(p.f.smn_nominal!)} de ese mes = ${pesos(p.f.smn_real!)} de ${mes(datos.meta.pesos_de)}</p>` : ""}
-        ${p.f.nota ? `<p class="tt-chico">Mes [sin verificar]: el valor oficial no coincide con índice de salarios ÷ IPC.</p>` : ""}
         <p class="tt-chico">Índice, promedio ${base} = 100</p>`;
       el.tooltip.hidden = false;
       const caja = el.lienzo.getBoundingClientRect();

@@ -13,7 +13,7 @@ import { graficoSalario } from "./grafico_salario";
 import { capituloAlquiler } from "./alquiler";
 import { capituloCanasta } from "./canasta";
 import { capituloNafta } from "./nafta";
-import { notaLegible, tablaYCsv, type Columna } from "./tabla";
+import { tablaYCsv, type Columna } from "./tabla";
 import type { DatosSalario, Fila } from "./tipos";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -27,6 +27,8 @@ async function iniciar() {
   const c2 = cifras.comparaciones[ANIO_REF_2];
   const v = cifras.ventana_reciente;
   const ventana = `${mes(v.desde)} a ${mes(v.hasta)}`;
+  const cine = cifras.contraste_ine;
+  const dec2 = (x: number) => x.toLocaleString("es-UY", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const consultado = dia(meta.fuentes[0].consultado);
   const fuentesTxt = [...new Set(meta.fuentes.map((f) => f.organismo))].join(", ");
 
@@ -74,22 +76,17 @@ async function iniciar() {
     lienzo: $("lienzo-salario"), tooltip: $("tooltip"), selBase: $<HTMLSelectElement>("sel-base"),
     rango: $<HTMLInputElement>("rango-anio"), salidaAnio: $<HTMLOutputElement>("salida-anio"),
     btnPlay: $<HTMLButtonElement>("btn-play"), btnCompleta: $<HTMLButtonElement>("btn-completa"),
-    nota: $("salario-nota-grafico"), notaMarcados: $("salario-nota-marcados"),
+    nota: $("salario-nota-grafico"),
   });
-  const marcados = series.filter((f) => f.nota).map((f) => mesLargo(f.mes));
-  $("salario-nota-marcados").textContent =
-    `Datos sin verificar: en ${marcados.join(" y ")} el salario real oficial no coincide con el cálculo índice de ` +
-    `salarios ÷ IPC. Se muestran tal como los publica el INE.`;
 
   // ---- tabla y CSV
   const cols: Columna<Fila>[] = [
     ["Mes", (f) => mes(f.mes), (f) => f.mes],
-    ["Salario real INE (jul-2008 = 100)", (f) => indice(f.salario_real), (f) => f.salario_real],
+    ["Salario real (jul-2008 = 100)", (f) => indice(f.salario_real), (f) => f.salario_real],
     ["Salario mínimo ($ del mes)", (f) => (f.smn_nominal == null ? "—" : sig(f.smn_nominal)), (f) => f.smn_nominal ?? ""],
     [`Salario mínimo real ($ de ${mes(meta.pesos_de)})`, (f) => (f.smn_real == null ? "—" : pesos(f.smn_real)), (f) => f.smn_real ?? ""],
     ["IMS nominal (jul-2008 = 100)", (f) => sig(f.ims_nominal), (f) => f.ims_nominal],
     ["IPC (oct-2022 = 100)", (f) => sig(f.ipc), (f) => f.ipc],
-    ["Nota", (f) => notaLegible(f.nota), (f) => f.nota ?? ""],
   ];
   tablaYCsv(series, cols, $("tabla-salario"), $("btn-csv"), "salario_real_uruguay.csv");
 
@@ -98,10 +95,6 @@ async function iniciar() {
     `<strong>El salario mínimo real es un cálculo propio.</strong> En cada mes se toma el último ajuste vigente y se ` +
     `lo divide por el IPC de ese mes. El último ajuste publicado rige desde ${mesLargo(cifras.smn_vigente.desde)} y se ` +
     `supone vigente hasta ${mesLargo(cifras.ultimo_mes)}, el último mes con IPC.`;
-  $("limite-marcados").innerHTML =
-    `<strong>Meses sin verificar.</strong> En ${marcados.join(" y ")} el salario real oficial no coincide con el cálculo ` +
-    `índice de salarios ÷ IPC, que sí coincide en todos los demás meses. Se muestran tal como los publica el INE, ` +
-    `con un aviso debajo del gráfico.`;
   $("limite-smn-desde").innerHTML =
     `<strong>Salario mínimo desde ${cifras.smn_desde.slice(0, 4)}.</strong> La serie anterior no se muestra hasta ` +
     `contrastarla con una segunda fuente.`;
@@ -110,11 +103,21 @@ async function iniciar() {
 
   // ---- metodología
   $("metodo-calculos").innerHTML =
-    `<strong>Salario real:</strong> serie oficial del INE, sin cambios. <strong>Salario mínimo real:</strong> importe ` +
+    `<strong>Salario real:</strong> serie publicada por el INE (julio 2008 = 100) en todos los meses menos dos. ` +
+    `Como control, se la recalculó con el índice medio de salarios (IMS) nominal y el IPC, los dos del INE: ` +
+    `<span class="formula">salario real = (IMS del mes ÷ IMS de julio 2008) ÷ (IPC del mes ÷ IPC de julio 2008) × 100</span>. ` +
+    `Coincide en ${cine.coinciden} de ${cine.meses} meses (diferencia máxima ${pct(cine.dif_max_resto_pct, 2)}, por redondeo). ` +
+    `En ${cine.diferencias.map((d) => mesLargo(d.mes)).join(" y ")} no coincide: en esos meses la variación del IMS y la del IPC ` +
+    `que publica el INE son las mismas que salen de sus índices, y al mes siguiente la serie del INE vuelve a coincidir con el cálculo. ` +
+    `En esos dos meses se usa IMS ÷ IPC (tabla «Diferencias conocidas»). ` +
+    `<strong>Salario mínimo real:</strong> importe ` +
     `vigente en cada mes × IPC de ${mesLargo(meta.pesos_de)} ÷ IPC del mes. <strong>Variaciones:</strong> promedio de ` +
     `los últimos doce meses con datos (${ventana}) contra el promedio de un año calendario completo; comparar ciclos de ` +
     `doce meses evita el efecto de los meses de ajuste salarial. <strong>Año base:</strong> cada curva se divide por su ` +
     `promedio en el año elegido y se multiplica por 100. Datos generados el ${dia(meta.generado)}.`;
+  $("tabla-diferencias").innerHTML = cine.diferencias.map((d) => `
+    <tr><td>${mes(d.mes)}</td><td>${dec2(d.ine)}</td><td>${dec2(d.recalculado)}</td>
+    <td>${d.dif >= 0 ? "+" : "−"}${dec2(Math.abs(d.dif))} (${pctSigno(d.dif_pct, 2)})</td></tr>`).join("");
   $("tabla-fuentes").innerHTML = meta.fuentes.map((f) => `
     <tr><td>${f.organismo}</td><td><a href="${encodeURI(f.url)}" rel="noopener">${f.titulo}</a></td>
     <td class="chico">${f.archivo}</td><td class="chico">${dia(f.consultado)}</td></tr>`).join("");

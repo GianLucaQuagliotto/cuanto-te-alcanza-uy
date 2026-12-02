@@ -141,7 +141,7 @@ export async function capituloCanasta() {
       descripcion: `Gráfico de líneas: salario real y precio real de la comida (descontada la inflación), ${A1} = 100.`,
     };
   const notasAlim: Record<string, string> = {
-    real: `Comida real: IPC de «Alimentos y bebidas no alcohólicas» ÷ IPC general (cálculo propio). Por encima de 100, la comida está más cara que en ${A1} frente al resto de los precios. Salario real: serie oficial del INE (la del capítulo 01). Promedio de ${A1} = 100.`,
+    real: `Comida real: IPC de «Alimentos y bebidas no alcohólicas» ÷ IPC general (cálculo propio). Por encima de 100, la comida está más cara que en ${A1} frente al resto de los precios. Salario real: serie del INE (la del capítulo 01). Promedio de ${A1} = 100.`,
     poder: `Salario real ÷ comida real (cálculo propio): cuánta comida paga el salario promedio. Por encima de 100, paga más que en ${A1}.`,
   };
   const selAlim = $<HTMLSelectElement>("sel-alim");

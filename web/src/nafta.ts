@@ -3,7 +3,7 @@
 import { mean } from "d3-array";
 import { dia, mes, mesLargo, nombreMes, pct, pesos, pesosLitro, sig } from "./formato";
 import { graficoNafta } from "./grafico_nafta";
-import { notaLegible, tablaYCsv, type Columna } from "./tabla";
+import { tablaYCsv, type Columna } from "./tabla";
 import type { DatosNafta, FilaNafta } from "./tipos";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -120,8 +120,7 @@ export async function capituloNafta(anioRef: string, anioRef2: string) {
     ["Nafta súper ($ del mes por litro)", (f) => sig(f.precio_nominal), (f) => f.precio_nominal],
     [`Nafta súper ($ de ${mes(meta.pesos_de)} por litro)`, (f) => uno(f.precio_real), (f) => f.precio_real],
     ["Litros por salario mínimo", (f) => (f.litros_smn == null ? "—" : uno(f.litros_smn)), (f) => f.litros_smn ?? ""],
-    ["Salario real INE (jul-2008 = 100)", (f) => uno(f.salario_real), (f) => f.salario_real],
-    ["Nota", (f) => notaLegible(f.nota), (f) => f.nota ?? ""],
+    ["Salario real (jul-2008 = 100)", (f) => uno(f.salario_real), (f) => f.salario_real],
   ];
   tablaYCsv(series, cols, $("tabla-nafta"), $("btn-csv-nafta"), "nafta_uruguay.csv");
 
@@ -140,7 +139,7 @@ export async function capituloNafta(anioRef: string, anioRef2: string) {
     `<strong>Nafta:</strong> cada precio de ANCAP rige desde su fecha hasta el siguiente; el precio de cada mes es el promedio ` +
     `ponderado por los días en que rigió cada uno (como el IPC, que promedia el mes). <strong>Precio real:</strong> precio del mes × IPC de ` +
     `${mesLargo(meta.pesos_de)} ÷ IPC del mes. <strong>Litros por salario mínimo:</strong> salario mínimo vigente ÷ precio del mes. ` +
-    `<strong>Poder de compra en nafta:</strong> salario real del INE ÷ precio real, con ${anioRef} = 100. ` +
+    `<strong>Poder de compra en nafta:</strong> salario real del INE (el del capítulo 01) ÷ precio real, con ${anioRef} = 100. ` +
     `<strong>Comparaciones entre períodos</strong> (titular, bajada y calculadora): ${cifras.definicion_periodos}, es decir, ` +
     `salario real promedio del período ÷ precio real promedio del período. Así cada variación del capítulo 02 se deduce de las ` +
     `del capítulo 01: (1 + variación de los litros) = (1 + variación del salario real) ÷ (1 + variación del precio real).`;
