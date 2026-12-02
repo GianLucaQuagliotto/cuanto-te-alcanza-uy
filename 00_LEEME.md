@@ -6,7 +6,7 @@ con datos oficiales y la serie más larga posible.
 ## Cómo bajar los datos
 
 1. Doble clic en `1_DESCARGAR_TODO.bat` (o `python scripts/descargar_datos.py`).
-2. Baja 19 archivos a sus carpetas y crea `00_LOG_descargas.csv` (URL de origen, estado, hash y fecha de cada uno).
+2. Baja 28 archivos a sus carpetas y crea `00_LOG_descargas.csv` (URL de origen, estado, hash y fecha de cada uno).
 3. Si algo falla, volvé a correrlo: saltea lo que ya se bajó.
 
 El script rechaza cualquier link que no sea de un dominio oficial (*.gub.uy o ancap.com.uy) y chequea que cada archivo sea
@@ -18,7 +18,7 @@ realmente del tipo que dice (Excel, PDF, CSV) y no una página de error.
 |---|---|---|
 | `01_Precios_IPC` | IPC general desde 1937; IPC por división desde dic 2010; IPC Montevideo vs Interior; IPC por producto (alquiler, nafta, gasoil…) 2011-2022 y desde 11/2022 | Qué se encareció |
 | `02_Salarios_IMS_y_Minimo` | Salario real (general y público/privado); índice general de salarios; salario mínimo histórico | Qué pasó con el sueldo |
-| `03_Canasta_Super_SIPC` | Solo `LEEME_manual.md` | El súper (pendiente) |
+| `03_Canasta_Super_SIPC` | Canasta Básica Alimentaria y líneas de pobreza del INE (metodologías 2017 y 2006); del SIPC (MEF): productos, comercios y reporte mensual de set-2026 (los precios diarios no se bajan); en `documentos/`, la metodología 2017 y el informe de pobreza del 1er semestre 2026 | Canasta |
 | `04_Combustibles` | Precio en surtidor (PVP) de ANCAP 1974-2026 (HTML con tablas); componentes del PPI de URSEA 2020-11 a 2026-09 | La nafta |
 | `05_Alquileres_INE` | Alquileres vigentes por departamento (precio y cantidad, serie cerrada + abierta) | Vivienda |
 | `06_Censo_2023` | Viviendas por área y tenencia; población y densidad por departamento | Vivienda |
@@ -43,7 +43,8 @@ Cada archivo se abrió y se comprobó contra un valor publicado o por un segundo
 | INE – Alquileres vigentes (cerrada y abierta) | 4 archivos en `05_Alquileres_INE` | cerrada 11/2019 – 03/2026; abierta 09/2025 – 09/2026 | Totales = boletines técnicos del INE (set-25, dic-25, mar-26, jun-26, jul-26), exactos; coherencia interna (2/12/2026) | Sí, como panel aparte |
 | IDE – Límites departamentales | `11_Mapas_IDE/Limites_departamentales_IDE.geojson` | datos del 21/06/2019 | 19 contornos; área de cada uno vs Censo ±2,7 % | Sí (mapa); licencia [sin verificar] |
 | INE – Censo 2023 | 2 archivos en `06_Censo_2023` | 2023 | Población: suma de departamentos = 3.499.451 | Sí |
-| MEF – SIPC (súper) | no descargado | 2007 – 09/2026 (catálogo de datos abiertos) | — | Fase 5 (a decidir) |
+| INE – Canasta Básica Alimentaria (CBA) | 2 planillas en `03_Canasta_Super_SIPC` (metodología 2017 y 2006) | 2017: 01/2016 – 10/2026; 2006: 01/2001 – 04/2025 | Mayo 2017 = $3.369 / $2.904 (metodología); 60 valores del informe de pobreza (con un mes de corrimiento); recálculo con índices de clase del IPC ±0,7 % | Sí (solo la de 2017) |
+| MEF – SIPC (súper) | productos, comercios, nota y reporte mensual set-2026; precios diarios no bajados | 2007 – 2026 (catálogo de datos abiertos; Licencia de Datos Abiertos – Uruguay) | — | No, por ahora (a decidir) |
 
 ## Ojo con (va en la metodología del sitio)
 
@@ -67,3 +68,8 @@ Las tablas limpias están en `10_datos_limpios/` (`python scripts/limpiar_datos.
 - **PPI URSEA:** 2 filas con fecha_vigencia mal (repiten ago-2026).
 - **Censo, tenencia:** solo Total País (no hay por departamento; ver arriba).
 - **Límites departamentales (IDE):** vienen como contornos (MultiLineString), no polígonos; 3 no cierran por 1-20 m. `limpiar_datos.py` los cierra. El hueco central es el embalse de Rincón del Bonete. La ficha del catálogo dio 404 el 2/12/2026 (licencia sin leer).
+
+## Canasta (Fase 5, 2/12/2026)
+- **CBA del INE:** dos planillas con metodologías distintas (2006 y 2017) que **no se unen**. La página usa la de 2017 (desde ene-2016). Incluye comidas fuera del hogar (~10 %) y alcohol (~2 %): no es "la compra del súper".
+- **Fechas:** la planilla está fechada por el mes de los precios (comprobado con el IPC por clase). El informe de pobreza del INE muestra los mismos valores rotulados un mes después (mes de la encuesta). No confundir.
+- **SIPC (MEF):** precios diarios por comercio y marca (~1,5 GB por año, ~20 GB en total), con Licencia de Datos Abiertos – Uruguay (se puede reutilizar citando proveedor, licencia y conjunto, y aclarando los cambios; no hay que aceptar términos). No es una canasta. Pendiente: decidir si se usa.
