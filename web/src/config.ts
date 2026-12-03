@@ -22,7 +22,7 @@ export const AUTOR = {
   email: "gianlucaquagliotto@gmail.com",
   linkedin: "https://www.linkedin.com/in/gianlucaquagliotto",
   github: "https://github.com/GianLucaQuagliotto",
-  // Repositorio del código. Es privado hasta la Fase 7d: el enlace «Código en GitHub» del pie solo se
+  // Repositorio del código. Mientras sea privado, el enlace «Código en GitHub» del pie solo se
   // muestra con REPO_PUBLICO = true (activarlo al hacer público el repo, para no mostrar un enlace roto).
   repo: "https://github.com/GianLucaQuagliotto/cuanto-te-alcanza-uy",
 };

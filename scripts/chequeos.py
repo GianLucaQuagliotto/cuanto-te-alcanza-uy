@@ -742,8 +742,8 @@ else:
        and D_["alcohol"] == {"Montevideo": CUADRO_41[-2][2], "Interior": CUADRO_41[-2][3]} and D_["kcal_dia"] == 2217,
        "Canasta web: ponderadores citados (comidas fuera del hogar, alcohol) y 2.217 kcal = metodología 2017")
 
-# ---- Afirmaciones de texto con cifra, agregadas tras la auditoría 7c (2/12/2026)
-print("\nAfirmaciones de texto (auditoría 7c)")
+# ---- Afirmaciones de texto con cifra, agregadas tras la auditoría independiente (2/12/2026)
+print("\nAfirmaciones de texto (auditoría independiente)")
 _j = lambda n: json.load(open(ruta("web", "public", "data", n), encoding="utf-8"))
 if all(os.path.exists(ruta("web", "public", "data", n)) for n in ("nafta.json", "alquiler.json", "canasta.json")):
     N7, A7, C7 = _j("nafta.json"), _j("alquiler.json"), _j("canasta.json")

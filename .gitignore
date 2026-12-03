@@ -23,18 +23,3 @@ dist/
 .DS_Store
 Thumbs.db
 desktop.ini
-
-# Script de un solo uso
-2_PRIMER_COMMIT_Y_SUBIR_A_GITHUB.bat
-
-# Documentos internos de trabajo (solo locales: NUNCA se suben, ni siquiera en el repo privado)
-CLAUDE.md
-00_CONTEXTO_PROYECTO.md
-00_PLAN_DE_TRABAJO.md
-00_BRIEF_DISENO.md
-AGENTS.md
-
-# Auditoría 7c (local por ahora)
-auditoria/
-
-.claude/
