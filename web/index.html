@@ -18,6 +18,7 @@
             <li><a href="#nafta"><span class="num">02</span> Nafta</a></li>
             <li><a href="#alquiler"><span class="num">03</span> Alquiler y vivienda</a></li>
             <li><a href="#canasta"><span class="num">04</span> Canasta básica de alimentos (INE)</a></li>
+            <li><a href="#conclusion"><span class="num">05</span> Conclusión</a></li>
             <li><a href="#limites">Límites</a></li>
             <li><a href="#metodologia">Metodología</a></li>
             <li><a href="#sobre-mi">Sobre mí</a></li>
@@ -404,8 +405,26 @@
         </div>
       </section>
 
+      <!-- 05 Conclusión: todo sale de conclusion.json (conclusion.ts) -->
+      <section id="conclusion" class="capitulo" aria-labelledby="conclusion-titulo">
+        <div class="ancho">
+          <p class="capitulo__num"><span>05</span> Conclusión: ¿Cuánto te alcanza hoy?</p>
+          <h2 id="conclusion-titulo" class="titular"></h2>
+          <p class="bajada" id="conclusion-bajada"></p>
+          <div class="tabla-fuentes tabla-conclusion" role="region" aria-label="Hoy frente a 2010 y a 2020" tabindex="0">
+            <table id="tabla-conclusion"></table>
+          </div>
+          <p class="cifras-leyenda" id="conclusion-leyenda"></p>
+          <p class="fuente" id="conclusion-fuente"></p>
+          <h3 class="subtitulo">Capítulo por capítulo</h3>
+          <div class="texto" id="conclusion-frases"></div>
+          <h3 class="subtitulo">Qué no dice este análisis</h3>
+          <div class="texto"><p id="conclusion-limites"></p></div>
+        </div>
+      </section>
+
       <!-- Límites (sin número: el 05 queda para la Conclusión) -->
-      <section id="limites" class="capitulo" aria-labelledby="limites-titulo">
+      <section id="limites" class="capitulo capitulo--suave" aria-labelledby="limites-titulo">
         <div class="ancho">
           <p class="capitulo__num">Límites de este análisis</p>
           <h2 id="limites-titulo" class="titular">Lo que estos datos no dicen</h2>
@@ -439,7 +458,7 @@
       </section>
 
       <!-- Metodología -->
-      <section id="metodologia" class="capitulo capitulo--suave" aria-labelledby="metodologia-titulo">
+      <section id="metodologia" class="capitulo" aria-labelledby="metodologia-titulo">
         <div class="ancho">
           <p class="capitulo__num">Metodología y fuentes</p>
           <h2 id="metodologia-titulo" class="titular">De dónde sale cada número</h2>

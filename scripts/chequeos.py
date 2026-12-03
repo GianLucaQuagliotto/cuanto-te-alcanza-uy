@@ -779,6 +779,66 @@ if all(os.path.exists(ruta("web", "public", "data", n)) for n in ("nafta.json", 
        f"Nafta: el contraste con el IPC cruza la base {N7['meta']['ipc_base_actual']} (precio medio publicado antes, proyectado después) "
        f"y el tramo sin cambios citado ({cn['precio_fijo_mas_largo']['dias']} días) es anterior a {cn['contraste_ipc']['desde'][:4]}")
 
+# ------------------------------------------------------------------ 05 Conclusión (7b)
+print("\n== Conclusión: «¿Cuánto te alcanza hoy?» ==")
+_s = smn.sort_values("fecha_vigencia").set_index("fecha_vigencia").importe_pesos_uy
+_m20 = [float(_s[_s.index <= pd.Timestamp(f"2020-{m:02d}-01")].iloc[-1]) for m in range(1, 13)]
+ok(_m20 == [16300.0] * 12 and float(_s[pd.Timestamp("2021-01-01")]) == 17930 and float(_s[pd.Timestamp("2019-07-01")]) == 15650,
+   "SMN 2020: un solo tramo, $16.300 los 12 meses (Decreto 156/019, art. 2, IMPO); siguiente: $17.930 desde 1/1/2021 (Decreto 360/020)")
+ruta_k = ruta("web", "public", "data", "conclusion.json")
+if not os.path.exists(ruta_k):
+    ok(False, "falta conclusion.json (correr scripts/exportar_web.py)")
+else:
+    K = _j("conclusion.json")
+    fuentes_k = {n: _j(n) for n in ("salario_real.json", "nafta.json", "alquiler.json", "canasta.json")}
+    def _clave(d, r):
+        for p in r.split("."):
+            d = d[p]
+        return d
+    ids = [f["id"] for f in K["filas"]]
+    ok(ids == ["salario_real", "smn_real", "litros_smn", "nafta_poder", "alquiler_poder", "alquiler_garantia",
+               "canasta_horas", "alimentos_poder"], f"Conclusión: 8 filas en el orden acordado ({', '.join(ids)})")
+    ok(all((fu["cifras"].get("ventana_reciente") or fu["cifras"]["ipc"]["ventana_reciente"]) == K["ventana_reciente"]
+           for fu in fuentes_k.values()) and K["ventana_reciente"] == {"desde": "2025-11", "hasta": "2026-10"},
+       "Conclusión: «hoy» = nov-2025 a oct-2026 en los cuatro capítulos")
+    errores = []
+    for f in K["filas"]:
+        if f["hoy"]:
+            h = f["hoy"]
+            v = float(_clave(fuentes_k[h["fuente"]], h["clave"])) * (100 if h["unidad"] == "fraccion_pct" else 1)
+            if abs(v - h["valor"]) > 1e-9:
+                errores.append(f"{f['id']} hoy")
+        for i, c in enumerate(f["comp"]):
+            if c is None:
+                continue
+            d = fuentes_k[c["fuente"]]
+            v = (float(_clave(d, c["clave"])) if "clave" in c else (_clave(d, c["nuevo"]) / _clave(d, c["viejo"]) - 1) * 100)
+            anio_ok = (str(c["anio"]) in c["clave"]) if "clave" in c else c["anio"] == (_clave(d, "cifras.cba.anio_base") if i == 0
+                                                                                      else _clave(d, "cifras.cba.anio_2"))
+            mejora = v * f["sentido"] > 0
+            if abs(v - c["var_pct"]) > 1e-9 or not anio_ok or c["mejora"] != mejora or c["color"] != ("verde" if mejora else "rojo") \
+                    or c["anio"] not in ((2010, 2011, 2016) if i == 0 else (2020,)):
+                errores.append(f"{f['id']} {c['anio']}")
+    ok(not errores, "Conclusión: cada cifra = su clave del JSON del capítulo; cada flecha verde solo si mejora el poder de compra "
+                    "(salario y litros suben, horas bajan), roja si empeora" + (f" — FALLAN: {errores}" if errores else ""))
+    vacias = [f["id"] for f in K["filas"] if any(c is None for c in f["comp"])]
+    ok(vacias == ["alquiler_garantia"], "Conclusión: «—» solo en alquiler con garantía (panel desde nov-2019; series cerrada y abierta no se unen)")
+    # Titular: cada rubro en la parte «más» o «menos» según su signo, en cada una de las dos oraciones
+    t1, t2 = K["titular"].split(" Frente a 2020, ")
+    rub = [f for f in K["filas"] if f.get("rubro")]
+    def _en_menos(oracion, r):
+        return r in oracion.split("menos en")[1] if "menos en" in oracion else False
+    tit_ok = all(_en_menos(o, f["rubro"]) == (not f["comp"][i]["mejora"]) and f["rubro"] in o
+                 for i, o in ((0, t1), (1, t2)) for f in rub)
+    algo_ok = ("algo menos" not in K["titular"]) or all(abs(f["comp"][1]["var_pct"]) < K["meta"]["umbral_algo_pct"]
+                                                        for f in rub if not f["comp"][1]["mejora"])
+    ok(tit_ok and algo_ok, f"Conclusión: titular coherente con los signos («algo» solo si |var| < {K['meta']['umbral_algo_pct']} %): {K['titular']}")
+    cm = C["cifras"]["cba"]
+    ok(round(cm["mvd"]["pct_smn_2020"], 2) == 28.12 and round(cm["mvd"]["horas_smn_2020"], 1) == 53.4
+       and round(cm["int"]["pct_smn_2020"], 2) == 24.18 and round(cm["int"]["horas_smn_2020"], 1) == 45.9
+       and round(cm["mvd"]["horas_smn_reciente"], 1) == 51.9,
+       "Canasta 2020 (valor fijado tras recálculo independiente): Montevideo 28,12 % del SMN = 53,4 h; Interior 24,18 % = 45,9 h; hoy Mvd 51,9 h")
+
 print()
 if FALLAS:
     print(f"FALLARON {len(FALLAS)} chequeos.")

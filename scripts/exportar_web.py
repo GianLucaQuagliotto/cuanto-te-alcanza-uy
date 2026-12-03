@@ -823,8 +823,158 @@ def canasta():
     print(f"  Alimentos real: pico {cifras['ipc']['anio_pico_alimentos_real']}, mínimo {cifras['ipc']['anio_min_alimentos_real']}; ajustes {ajustes}")
 
 
+# =============================================================================================== conclusión
+# «05 · ¿Cuánto te alcanza hoy?»: una sola lista de filas, armada con claves de los cuatro JSON de arriba
+# (ninguna cifra nueva salvo la variación de horas de la canasta, cociente de dos claves). chequeos.py
+# resuelve cada clave, recalcula cada variación y controla signo y color de cada flecha.
+# sentido = +1 si subir es mejora del poder de compra (salario, litros, poder de compra);
+#           -1 si bajar es mejora (horas de trabajo para la canasta).
+# Una comparación es {"anio", "fuente", "clave"} (variación % ya calculada en el capítulo) o
+# {"anio", "fuente", "nuevo", "viejo"} (variación = nuevo ÷ viejo − 1). None = no hay dato comparable («—»).
+FILAS_CONCLUSION = [
+    {"id": "salario_real", "cap": "01", "ancla": "salario", "indicador": "Salario real promedio",
+     "detalle": "índice del INE, julio 2008 = 100", "sentido": 1,
+     "hoy": {"fuente": "salario_real.json", "clave": "cifras.salario_real_prom_reciente", "unidad": "indice"},
+     "comp": [{"anio": 2010, "fuente": "salario_real.json", "clave": "cifras.comparaciones.2010.salario_real_var_pct"},
+              {"anio": 2020, "fuente": "salario_real.json", "clave": "cifras.comparaciones.2020.salario_real_var_pct"}]},
+    {"id": "smn_real", "cap": "01", "ancla": "salario", "indicador": "Salario mínimo real",
+     "detalle": "en pesos de {pesos_de}", "sentido": 1,
+     "hoy": {"fuente": "salario_real.json", "clave": "cifras.smn_real_prom_reciente", "unidad": "pesos"},
+     "comp": [{"anio": 2010, "fuente": "salario_real.json", "clave": "cifras.comparaciones.2010.smn_real_var_pct"},
+              {"anio": 2020, "fuente": "salario_real.json", "clave": "cifras.comparaciones.2020.smn_real_var_pct"}]},
+    {"id": "litros_smn", "cap": "02", "ancla": "nafta", "indicador": "Litros de nafta súper por salario mínimo",
+     "detalle": "por mes", "sentido": 1,
+     "hoy": {"fuente": "nafta.json", "clave": "cifras.litros_smn_prom_reciente", "unidad": "litros"},
+     "comp": [{"anio": 2010, "fuente": "nafta.json", "clave": "cifras.comparaciones.2010.litros_smn_var_pct",
+               "valor_anio": "cifras.comparaciones.2010.litros_smn_prom_anio"},
+              {"anio": 2020, "fuente": "nafta.json", "clave": "cifras.comparaciones.2020.litros_smn_var_pct",
+               "valor_anio": "cifras.comparaciones.2020.litros_smn_prom_anio"}]},
+    {"id": "nafta_poder", "cap": "02", "ancla": "nafta", "rubro": "nafta",
+     "indicador": "Poder de compra del salario promedio en nafta", "detalle": "salario real ÷ precio real de la nafta súper",
+     "sentido": 1, "hoy": None,
+     "comp": [{"anio": 2010, "fuente": "nafta.json", "clave": "cifras.comparaciones.2010.poder_compra_var_pct"},
+              {"anio": 2020, "fuente": "nafta.json", "clave": "cifras.comparaciones.2020.poder_compra_var_pct"}]},
+    {"id": "alquiler_poder", "cap": "03", "ancla": "alquiler", "rubro": "alquiler",
+     "indicador": "Poder de compra del salario promedio en alquiler", "detalle": "salario real ÷ índice de alquiler del IPC",
+     "sentido": 1, "hoy": None,
+     "comp": [{"anio": 2011, "fuente": "alquiler.json", "clave": "cifras.ipc.comparaciones.2011.poder_compra_var_pct"},
+              {"anio": 2020, "fuente": "alquiler.json", "clave": "cifras.ipc.comparaciones.2020.poder_compra_var_pct"}]},
+    {"id": "alquiler_garantia", "cap": "03", "ancla": "alquiler",
+     "indicador": "Alquiler con garantía registrada, en % del salario mínimo", "detalle": "panel del INE (no es todo el mercado)",
+     "sentido": -1,
+     "hoy": {"fuente": "alquiler.json", "clave": "cifras.panel.en_smn_total", "unidad": "fraccion_pct",
+             "mes": "cifras.panel.ultimo_mes"},
+     "comp": [None, None]},
+    {"id": "canasta_horas", "cap": "04", "ancla": "canasta",
+     "indicador": "Canasta básica de alimentos (INE) en horas de salario mínimo",
+     "detalle": "una persona, Montevideo; supuesto de {horas} horas por mes", "sentido": -1,
+     "hoy": {"fuente": "canasta.json", "clave": "cifras.cba.mvd.horas_smn_reciente", "unidad": "horas"},
+     "comp": [{"anio": 2016, "fuente": "canasta.json", "nuevo": "cifras.cba.mvd.horas_smn_reciente",
+               "viejo": "cifras.cba.mvd.horas_smn_base", "valor_anio": "cifras.cba.mvd.horas_smn_base"},
+              {"anio": 2020, "fuente": "canasta.json", "nuevo": "cifras.cba.mvd.horas_smn_reciente",
+               "viejo": "cifras.cba.mvd.horas_smn_2020", "valor_anio": "cifras.cba.mvd.horas_smn_2020"}]},
+    {"id": "alimentos_poder", "cap": "04", "ancla": "canasta", "rubro": "comida",
+     "indicador": "Poder de compra del salario promedio en alimentos", "detalle": "salario real ÷ IPC de alimentos",
+     "sentido": 1, "hoy": None,
+     "comp": [{"anio": 2011, "fuente": "canasta.json", "clave": "cifras.ipc.comparaciones.2011.poder_compra_var_pct"},
+              {"anio": 2020, "fuente": "canasta.json", "clave": "cifras.ipc.comparaciones.2020.poder_compra_var_pct"}]},
+]
+MESES_LARGOS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
+                "setiembre", "octubre", "noviembre", "diciembre"]
+UMBRAL_ALGO_PCT = 5   # «algo más/menos» en el titular solo si todas las variaciones de ese grupo son menores a 5 %
+
+
+def clave_json(obj, ruta):
+    for p in ruta.split("."):
+        obj = obj[p]
+    return obj
+
+
+def lista_y(xs):
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " y " + xs[-1]
+
+
+def titular_conclusion(filas):
+    """Titular armado solo con los signos de las filas con rubro (poder de compra del salario promedio)."""
+    rub = [f for f in filas if f.get("rubro")]
+    partes = []
+    for i, inicio in ((0, "Hoy el salario rinde {} que a comienzos de la década de 2010"), (1, "Frente a 2020, rinde {}")):
+        mas = [f["rubro"] for f in rub if f["comp"][i]["mejora"]]
+        menos = [f for f in rub if not f["comp"][i]["mejora"]]
+        algo = lambda grupo: "algo " if all(abs(f["comp"][i]["var_pct"]) < UMBRAL_ALGO_PCT for f in grupo) else ""
+        if mas and menos:
+            txt = inicio.format("más") + f" en {lista_y(mas)}, y {algo(menos)}menos en {lista_y([f['rubro'] for f in menos])}"
+        elif mas:
+            txt = inicio.format("más") + f" en {lista_y(mas)}"
+        else:
+            txt = inicio.format(f"{algo(menos)}menos") + f" en {lista_y([f['rubro'] for f in menos])}"
+        partes.append(txt + ".")
+    return " ".join(partes)
+
+
+def conclusion():
+    datos = {}
+    for n in ("salario_real.json", "nafta.json", "alquiler.json", "canasta.json"):
+        with open(os.path.join(SALIDA, n), encoding="utf-8") as f:
+            datos[n] = json.load(f)
+    S, A, C = datos["salario_real.json"]["cifras"], datos["alquiler.json"]["cifras"], datos["canasta.json"]["cifras"]
+    ventanas = {(d["cifras"].get("ventana_reciente") or d["cifras"]["ipc"]["ventana_reciente"])["desde"] for d in datos.values()}
+    assert len(ventanas) == 1, ventanas          # los cuatro capítulos usan la misma ventana de 12 meses
+    assert C["cba"]["ventana_reciente"] == S["ventana_reciente"]
+    filas = []
+    for spec in FILAS_CONCLUSION:
+        fila = {k: v for k, v in spec.items() if k not in ("hoy", "comp")}
+        pd_ = datos["salario_real.json"]["meta"]["pesos_de"]
+        fila["detalle"] = fila["detalle"].format(pesos_de=f"{MESES_LARGOS[int(pd_[5:7]) - 1]} de {pd_[:4]}",
+                                                 horas=C["cba"]["horas_mes_supuesto"])
+        h = spec["hoy"]
+        if h:
+            d = datos[h["fuente"]]
+            fila["hoy"] = {**h, "valor": float(clave_json(d, h["clave"])) * (100 if h["unidad"] == "fraccion_pct" else 1),
+                           "periodo": ({"mes": clave_json(d, h["mes"])} if "mes" in h else S["ventana_reciente"])}
+        else:
+            fila["hoy"] = None
+        fila["comp"] = []
+        for c in spec["comp"]:
+            if c is None:
+                fila["comp"].append(None)
+                continue
+            d = datos[c["fuente"]]
+            v = (float(clave_json(d, c["clave"])) if "clave" in c
+                 else (clave_json(d, c["nuevo"]) / clave_json(d, c["viejo"]) - 1) * 100)
+            mejora = v * spec["sentido"] > 0
+            fila["comp"].append({**c, "var_pct": v, "mejora": mejora, "color": "verde" if mejora else "rojo",
+                                 "valor_anio": float(clave_json(d, c["valor_anio"])) if "valor_anio" in c else None})
+        filas.append(fila)
+    salida = {
+        "meta": {"generado": dt.date.today().isoformat(), "pesos_de": datos["salario_real.json"]["meta"]["pesos_de"],
+                 "regla_color": "verde = mejora del poder de compra; rojo = pérdida",
+                 "umbral_algo_pct": UMBRAL_ALGO_PCT},
+        "ventana_reciente": S["ventana_reciente"],
+        "titular": titular_conclusion(filas),
+        "filas": filas,
+        # Cifras sueltas que usan las frases (copiadas de los capítulos, con su clave de origen)
+        "extra": {
+            "panel_precio_total": A["panel"]["precio_total"], "panel_ultimo_mes": A["panel"]["ultimo_mes"],
+            "cba_pct_smn_reciente": C["cba"]["mvd"]["pct_smn_reciente"], "cba_pct_smn_base": C["cba"]["mvd"]["pct_smn_base"],
+            "cba_pct_smn_2020": C["cba"]["mvd"]["pct_smn_2020"], "cba_anio_base": C["cba"]["anio_base"],
+            "horas_mes_supuesto": C["cba"]["horas_mes_supuesto"], "cba_desde": C["cba"]["desde"],
+        },
+    }
+    ruta = os.path.join(SALIDA, "conclusion.json")
+    with open(ruta, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(salida, f, ensure_ascii=False, indent=1, default=float)
+        f.write("\n")
+    print(f"Escrito {os.path.relpath(ruta, RAIZ)}")
+    print(f"  Titular: {salida['titular']}")
+    for fl in filas:
+        cs = " | ".join("—" if c is None else f"{c['anio']}: {c['var_pct']:+.2f} % {c['color']}" for c in fl["comp"])
+        print(f"  {fl['id']:<18} hoy {fl['hoy']['valor'] if fl['hoy'] else '—'} | {cs}")
+
+
 if __name__ == "__main__":
     main()
     nafta()
     alquiler()
     canasta()
+    conclusion()

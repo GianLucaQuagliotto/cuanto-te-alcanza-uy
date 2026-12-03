@@ -350,3 +350,29 @@ thead th { position: sticky; top: 0; background: var(--fondo-suave); font-weight
   .mapa__grilla { grid-template-columns: 1fr; gap: 16px; }
   .ficha { min-height: 0; }
 }
+
+/* ---------- 05 Conclusión: tabla «Hoy frente a…» (misma escala que las tablas de Metodología) */
+.tabla-conclusion table { font-size: var(--fs-nota); }
+.tabla-conclusion th, .tabla-conclusion td { white-space: normal; vertical-align: top; text-align: left; }
+.tabla-conclusion tbody th { font-weight: 600; color: var(--marino); max-width: 34ch; }
+.tabla-conclusion tbody th a { color: var(--marino); }
+.tabla-conclusion .chico { display: block; font-size: var(--fs-etiqueta); font-weight: 400; color: var(--texto-2); }
+.tabla-conclusion td { font-variant-numeric: tabular-nums; }
+.conc-var { font-weight: 600; }
+.conc-var .flecha { margin-right: 4px; }
+.conc-var.sube .flecha { color: var(--verde-texto); }
+.conc-var.baja .flecha { color: var(--rojo-texto); }
+.sin-dato { color: var(--texto-2); }
+.visual-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#conclusion-frases a { color: var(--azul); }
+@media (max-width: 760px) {
+  /* Cada indicador es un bloque: rótulo de columna a la izquierda, valor a la derecha. Todo a la vista, sin scroll lateral. */
+  .tabla-conclusion thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .tabla-conclusion table, .tabla-conclusion tbody, .tabla-conclusion tr, .tabla-conclusion th, .tabla-conclusion td { display: block; width: auto; }
+  .tabla-conclusion tr { border-top: 2px solid var(--celeste); padding: var(--esp-2) 0; }
+  .tabla-conclusion tbody th { max-width: none; border-bottom: none; padding: 4px 0; }
+  .tabla-conclusion td { display: grid; grid-template-columns: 11ch 1fr; gap: 8px; padding: 4px 0; border-bottom: none; }
+  .tabla-conclusion td::before { content: attr(data-et); font-size: var(--fs-etiqueta); color: var(--texto-2); }
+  .tabla-conclusion td > * { grid-column: 2; }
+  .tabla-conclusion td > .conc-var { grid-row: 1; }
+}

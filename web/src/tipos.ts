@@ -203,3 +203,23 @@ export interface DatosCanasta {
   ipc: FilaAlimentosIpc[];
   cba: FilaCba[];
 }
+
+// ---- 05 Conclusión (conclusion.json: una sola lista de filas armada por exportar_web.py)
+export interface CompConclusion {
+  anio: number; fuente: string; clave?: string; nuevo?: string; viejo?: string;
+  var_pct: number; mejora: boolean; color: "verde" | "rojo"; valor_anio: number | null;
+}
+export interface FilaConclusion {
+  id: string; cap: string; ancla: string; rubro?: string; indicador: string; detalle: string; sentido: 1 | -1;
+  hoy: { fuente: string; clave: string; unidad: "indice" | "pesos" | "litros" | "horas" | "fraccion_pct";
+         valor: number; periodo: { desde?: string; hasta?: string; mes?: string } } | null;
+  comp: (CompConclusion | null)[];
+}
+export interface DatosConclusion {
+  meta: { generado: string; pesos_de: string; regla_color: string; umbral_algo_pct: number };
+  ventana_reciente: { desde: string; hasta: string };
+  titular: string;
+  filas: FilaConclusion[];
+  extra: { panel_precio_total: number; panel_ultimo_mes: string; cba_pct_smn_reciente: number; cba_pct_smn_base: number;
+           cba_pct_smn_2020: number; cba_anio_base: number; horas_mes_supuesto: number; cba_desde: string };
+}

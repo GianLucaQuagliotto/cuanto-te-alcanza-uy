@@ -12,6 +12,7 @@ import { dia, indice, mes, mesLargo, pct, pctSigno, pesos, sig, subio } from "./
 import { graficoSalario } from "./grafico_salario";
 import { capituloAlquiler } from "./alquiler";
 import { capituloCanasta } from "./canasta";
+import { capituloConclusion } from "./conclusion";
 import { capituloNafta } from "./nafta";
 import { tablaYCsv, type Columna } from "./tabla";
 import type { DatosSalario, Fila } from "./tipos";
@@ -135,6 +136,10 @@ async function iniciar() {
   await capituloCanasta().catch((e) => {
     console.error(e);
     $("canasta-titulo").textContent = "No se pudieron cargar los datos de la canasta.";
+  });
+  await capituloConclusion().catch((e) => {
+    console.error(e);
+    $("conclusion-titulo").textContent = "No se pudieron cargar los datos de la conclusión.";
   });
   // Con todos los textos puestos (y las fuentes cargadas), los gráficos recalculan su alto.
   await document.fonts.ready;

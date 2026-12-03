@@ -1,0 +1,291 @@
+{
+ "meta": {
+  "generado": "2026-12-02",
+  "pesos_de": "2026-10",
+  "regla_color": "verde = mejora del poder de compra; rojo = pérdida",
+  "umbral_algo_pct": 5
+ },
+ "ventana_reciente": {
+  "desde": "2025-11",
+  "hasta": "2026-10"
+ },
+ "titular": "Hoy el salario rinde más que a comienzos de la década de 2010 en nafta, alquiler y comida. Frente a 2020, rinde más en alquiler y comida, y algo menos en nafta.",
+ "filas": [
+  {
+   "id": "salario_real",
+   "cap": "01",
+   "ancla": "salario",
+   "indicador": "Salario real promedio",
+   "detalle": "índice del INE, julio 2008 = 100",
+   "sentido": 1,
+   "hoy": {
+    "fuente": "salario_real.json",
+    "clave": "cifras.salario_real_prom_reciente",
+    "unidad": "indice",
+    "valor": 146.9475,
+    "periodo": {
+     "desde": "2025-11",
+     "hasta": "2026-10"
+    }
+   },
+   "comp": [
+    {
+     "anio": 2010,
+     "fuente": "salario_real.json",
+     "clave": "cifras.comparaciones.2010.salario_real_var_pct",
+     "var_pct": 30.36988296527403,
+     "mejora": true,
+     "color": "verde",
+     "valor_anio": null
+    },
+    {
+     "anio": 2020,
+     "fuente": "salario_real.json",
+     "clave": "cifras.comparaciones.2020.salario_real_var_pct",
+     "var_pct": 6.6421132842265695,
+     "mejora": true,
+     "color": "verde",
+     "valor_anio": null
+    }
+   ]
+  },
+  {
+   "id": "smn_real",
+   "cap": "01",
+   "ancla": "salario",
+   "indicador": "Salario mínimo real",
+   "detalle": "en pesos de octubre de 2026",
+   "sentido": 1,
+   "hoy": {
+    "fuente": "salario_real.json",
+    "clave": "cifras.smn_real_prom_reciente",
+    "unidad": "pesos",
+    "valor": 25267.51267539093,
+    "periodo": {
+     "desde": "2025-11",
+     "hasta": "2026-10"
+    }
+   },
+   "comp": [
+    {
+     "anio": 2010,
+     "fuente": "salario_real.json",
+     "clave": "cifras.comparaciones.2010.smn_real_var_pct",
+     "var_pct": 63.6913472835118,
+     "mejora": true,
+     "color": "verde",
+     "valor_anio": null
+    },
+    {
+     "anio": 2020,
+     "fuente": "salario_real.json",
+     "clave": "cifras.comparaciones.2020.smn_real_var_pct",
+     "var_pct": 7.318809369307355,
+     "mejora": true,
+     "color": "verde",
+     "valor_anio": null
+    }
+   ]
+  },
+  {
+   "id": "litros_smn",
+   "cap": "02",
+   "ancla": "nafta",
+   "indicador": "Litros de nafta súper por salario mínimo",
+   "detalle": "por mes",
+   "sentido": 1,
+   "hoy": {
+    "fuente": "nafta.json",
+    "clave": "cifras.litros_smn_prom_reciente",
+    "unidad": "litros",
+    "valor": 293.81680761070805,
+    "periodo": {
+     "desde": "2025-11",
+     "hasta": "2026-10"
+    }
+   },
+   "comp": [
+    {
+     "anio": 2010,
+     "fuente": "nafta.json",
+     "clave": "cifras.comparaciones.2010.litros_smn_var_pct",
+     "valor_anio": 166.63194444444446,
+     "var_pct": 76.32681932044989,
+     "mejora": true,
+     "color": "verde"
+    },
+    {
+     "anio": 2020,
+     "fuente": "nafta.json",
+     "clave": "cifras.comparaciones.2020.litros_smn_var_pct",
+     "valor_anio": 296.63330300272975,
+     "var_pct": -0.9494872502551654,
+     "mejora": false,
+     "color": "rojo"
+    }
+   ]
+  },
+  {
+   "id": "nafta_poder",
+   "cap": "02",
+   "ancla": "nafta",
+   "rubro": "nafta",
+   "indicador": "Poder de compra del salario promedio en nafta",
+   "detalle": "salario real ÷ precio real de la nafta súper",
+   "sentido": 1,
+   "hoy": null,
+   "comp": [
+    {
+     "anio": 2010,
+     "fuente": "nafta.json",
+     "clave": "cifras.comparaciones.2010.poder_compra_var_pct",
+     "var_pct": 40.433243295576226,
+     "mejora": true,
+     "color": "verde",
+     "valor_anio": null
+    },
+    {
+     "anio": 2020,
+     "fuente": "nafta.json",
+     "clave": "cifras.comparaciones.2020.poder_compra_var_pct",
+     "var_pct": -1.574047796508915,
+     "mejora": false,
+     "color": "rojo",
+     "valor_anio": null
+    }
+   ]
+  },
+  {
+   "id": "alquiler_poder",
+   "cap": "03",
+   "ancla": "alquiler",
+   "rubro": "alquiler",
+   "indicador": "Poder de compra del salario promedio en alquiler",
+   "detalle": "salario real ÷ índice de alquiler del IPC",
+   "sentido": 1,
+   "hoy": null,
+   "comp": [
+    {
+     "anio": 2011,
+     "fuente": "alquiler.json",
+     "clave": "cifras.ipc.comparaciones.2011.poder_compra_var_pct",
+     "var_pct": 19.38680500527954,
+     "mejora": true,
+     "color": "verde",
+     "valor_anio": null
+    },
+    {
+     "anio": 2020,
+     "fuente": "alquiler.json",
+     "clave": "cifras.ipc.comparaciones.2020.poder_compra_var_pct",
+     "var_pct": 12.883932793413244,
+     "mejora": true,
+     "color": "verde",
+     "valor_anio": null
+    }
+   ]
+  },
+  {
+   "id": "alquiler_garantia",
+   "cap": "03",
+   "ancla": "alquiler",
+   "indicador": "Alquiler con garantía registrada, en % del salario mínimo",
+   "detalle": "panel del INE (no es todo el mercado)",
+   "sentido": -1,
+   "hoy": {
+    "fuente": "alquiler.json",
+    "clave": "cifras.panel.en_smn_total",
+    "unidad": "fraccion_pct",
+    "mes": "cifras.panel.ultimo_mes",
+    "valor": 88.68140093763543,
+    "periodo": {
+     "mes": "2026-09"
+    }
+   },
+   "comp": [
+    null,
+    null
+   ]
+  },
+  {
+   "id": "canasta_horas",
+   "cap": "04",
+   "ancla": "canasta",
+   "indicador": "Canasta básica de alimentos (INE) en horas de salario mínimo",
+   "detalle": "una persona, Montevideo; supuesto de 190 horas por mes",
+   "sentido": -1,
+   "hoy": {
+    "fuente": "canasta.json",
+    "clave": "cifras.cba.mvd.horas_smn_reciente",
+    "unidad": "horas",
+    "valor": 51.90849410729421,
+    "periodo": {
+     "desde": "2025-11",
+     "hasta": "2026-10"
+    }
+   },
+   "comp": [
+    {
+     "anio": 2016,
+     "fuente": "canasta.json",
+     "nuevo": "cifras.cba.mvd.horas_smn_reciente",
+     "viejo": "cifras.cba.mvd.horas_smn_base",
+     "valor_anio": 56.079348276314235,
+     "var_pct": -7.437415549962145,
+     "mejora": true,
+     "color": "verde"
+    },
+    {
+     "anio": 2020,
+     "fuente": "canasta.json",
+     "nuevo": "cifras.cba.mvd.horas_smn_reciente",
+     "viejo": "cifras.cba.mvd.horas_smn_2020",
+     "valor_anio": 53.42041091865191,
+     "var_pct": -2.8302231026639424,
+     "mejora": true,
+     "color": "verde"
+    }
+   ]
+  },
+  {
+   "id": "alimentos_poder",
+   "cap": "04",
+   "ancla": "canasta",
+   "rubro": "comida",
+   "indicador": "Poder de compra del salario promedio en alimentos",
+   "detalle": "salario real ÷ IPC de alimentos",
+   "sentido": 1,
+   "hoy": null,
+   "comp": [
+    {
+     "anio": 2011,
+     "fuente": "canasta.json",
+     "clave": "cifras.ipc.comparaciones.2011.poder_compra_var_pct",
+     "var_pct": 14.218571781420074,
+     "mejora": true,
+     "color": "verde",
+     "valor_anio": null
+    },
+    {
+     "anio": 2020,
+     "fuente": "canasta.json",
+     "clave": "cifras.ipc.comparaciones.2020.poder_compra_var_pct",
+     "var_pct": 3.3257841040885694,
+     "mejora": true,
+     "color": "verde",
+     "valor_anio": null
+    }
+   ]
+  }
+ ],
+ "extra": {
+  "panel_precio_total": 22510.0,
+  "panel_ultimo_mes": "2026-09",
+  "cba_pct_smn_reciente": 27.320260056470637,
+  "cba_pct_smn_base": 29.51544646121802,
+  "cba_pct_smn_2020": 28.1160057466589,
+  "cba_anio_base": 2016,
+  "horas_mes_supuesto": 190,
+  "cba_desde": "2016-01"
+ }
+}
