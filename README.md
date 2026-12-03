@@ -29,7 +29,7 @@ Requisitos: Python 3.11 y Node 24.
 El sitio se publica en Vercel con *Root Directory* = `web`. Los JSON de `web/public/data/` están en el repositorio porque Vercel no corre Python.
 
 ## Estructura
-`scripts/` (descarga, limpieza, chequeos, exportación) · `web/` (Vite + TypeScript + D3) · `10_datos_limpios/DICCIONARIO.md` · `METODOLOGIA.md` (cómo se hizo) · `00_LEEME.md` (cada base y sus advertencias) · `00_LOG_descargas.csv` (origen y huella de cada archivo). Las carpetas `01_…09_` guardan los originales descargados y no se suben al repositorio.
+`scripts/` (descarga, limpieza, chequeos, exportación) · `web/` (Vite + TypeScript + D3) · `10_datos_limpios/DICCIONARIO.md` · `METODOLOGIA.md` (cómo se hizo, cada base y sus advertencias) · `00_LOG_descargas.csv` (origen y huella de cada archivo). Las carpetas `01_…06_` guardan los originales descargados y no se suben al repositorio.
 
 ## Fuentes y licencias
 Los archivos originales no se redistribuyen: se bajan de cada organismo con el script de descarga. Lo que sí está en el repositorio son los **datos derivados** que usa la página (`web/public/data/`), con la siguiente atribución:

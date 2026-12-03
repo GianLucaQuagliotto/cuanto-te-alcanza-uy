@@ -73,7 +73,7 @@ add(c + "/documentos", "INE_informe_pobreza_primer_semestre_2026.html",
 add(c + "/documentos", "INE_pobreza_metodologia_2017.pdf",
     INE + "DemografíayEESS/PDF/ECH/Pobreza/Metodología 2017 final v140525.pdf")
 # SIPC (MEF, Defensa del Consumidor). Licencia de Datos Abiertos - Uruguay (catalogodatos.gub.uy).
-# Los precios diarios por comercio (~1,5 GB por año) NO se bajan acá: ver 00_LEEME.md.
+# Los precios diarios por comercio (~1,5 GB por año) NO se bajan acá: ver METODOLOGIA.md.
 sipc = "https://catalogodatos.gub.uy/dataset/c2edcd30-8a99-45da-b208-b76056de430e/resource/"
 add(c, "SIPC_2026_productos.csv", sipc + "03e4e104-5a4a-4597-988f-7ba6df749ff8/download/productos.csv")
 add(c, "SIPC_2026_establecimientos.csv", sipc + "26a1743a-2a63-4712-a220-a5a19879e748/download/establecimiento.csv")

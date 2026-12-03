@@ -62,7 +62,7 @@ CONDICION = {
 def leer_rar(rar, columnas):
     """Lee columnas de un CSV dentro de un .rar sin descomprimirlo a disco."""
     if not os.path.exists(rar):
-        sys.exit(f"Falta {rar}. Bajarlo del catálogo ANDA del INE (ver 00_LEEME.md).")
+        sys.exit(f"Falta {rar}. Bajarlo del catálogo ANDA del INE (ver 06_Censo_2023/LEEME_manual.md).")
     p = subprocess.Popen([TAR, "-xOf", rar], stdout=subprocess.PIPE)
     d = pd.read_csv(p.stdout, usecols=columnas, dtype=str, encoding="latin-1", low_memory=False)
     p.stdout.close()
