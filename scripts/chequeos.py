@@ -706,6 +706,13 @@ else:
         s0 = pd.Series([smv(f) for f in w0.index], index=w0.index)
         rec["pct_smn_reciente"] = w12.mean() / s12.mean() * 100
         rec["pct_smn_base"] = w0.mean() / s0.mean() * 100
+        # Conclusión (7b): canasta 2020 y horas promedio, misma fórmula (cociente de promedios) desde los originales
+        w2 = c17[c17.index.year == cc["anio_2"]][reg_]
+        s2 = pd.Series([smv(f) for f in w2.index], index=w2.index)
+        rec["pct_smn_2020"] = w2.mean() / s2.mean() * 100
+        rec["horas_smn_reciente"] = w12.mean() / s12.mean() * H_
+        rec["horas_smn_base"] = w0.mean() / s0.mean() * H_
+        rec["horas_smn_2020"] = w2.mean() / s2.mean() * H_
         rec["cba_real_var_pct"] = ((w12 / I.reindex(w12.index)).mean() / (w0 / I.reindex(w0.index)).mean() - 1) * 100
         dif = max(abs(rec[x] - cc[k_][x]) for x in rec)
         ok(dif < 1e-6, f"Canasta web {reg_} {cc['ultimo_mes']}: ${v_:.0f}, {rec['pct_smn']:.1f} % del SMN, {rec['horas_smn']:.1f} h = recálculo (dif. {dif:.1e})")

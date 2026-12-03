@@ -697,6 +697,8 @@ def alquiler():
 # El SIPC (precios por comercio y marca, MEF) queda fuera de la página: ver METODOLOGIA.md.
 ANIOS_ALIM = (2011, 2020)      # IPC por división desde dic-2010: 2011 es el primer año completo
 ANIO_CBA = 2016                # primer año completo de la CBA metodología 2017
+ANIO_CBA_2 = 2020              # segunda comparación (conclusión). SMN 2020: un solo tramo, $16.300 desde el
+                               # 1/1/2020 (Decreto 156/019, art. 2); el siguiente rige desde el 1/1/2021 (Decreto 360/020)
 # Datos de la metodología 2017 del INE (Cuadro 4.1, ponderadores de mayo 2017, % del valor de la CBA).
 # Texto citado en la página; chequeos.py controla que la suma de los 19 ponderadores dé 100.
 CBA_PESOS_DOC = {"fuera_del_hogar": {"Montevideo": 10.296, "Interior": 11.247},
@@ -748,7 +750,8 @@ def canasta():
     f_cba = cba.index[-1]
     c12 = cba.loc[f_cba - pd.DateOffset(months=11):f_cba]
     c0 = cba[cba.index.year == ANIO_CBA]
-    assert len(c12) == 12 and len(c0) == 12
+    c2 = cba[cba.index.year == ANIO_CBA_2]
+    assert len(c12) == 12 and len(c0) == 12 and len(c2) == 12
     a12 = cba.loc[f_cba - pd.DateOffset(months=12)]
     ult = cba.loc[f_cba]
     reg = {}
@@ -760,6 +763,11 @@ def canasta():
             # cociente de promedios: CBA promedio ÷ salario mínimo promedio, últimos 12 meses vs ANIO_CBA
             "pct_smn_reciente": float(c12[k].mean() / c12.smn.mean() * 100),
             "pct_smn_base": float(c0[k].mean() / c0.smn.mean() * 100),
+            "pct_smn_2020": float(c2[k].mean() / c2.smn.mean() * 100),
+            # Horas de salario mínimo (supuesto HORAS_MES): % del SMN × HORAS_MES / 100, mismos promedios
+            "horas_smn_reciente": float(c12[k].mean() / c12.smn.mean() * HORAS_MES),
+            "horas_smn_base": float(c0[k].mean() / c0.smn.mean() * HORAS_MES),
+            "horas_smn_2020": float(c2[k].mean() / c2.smn.mean() * HORAS_MES),
             # CBA real (÷ IPC general): si la comida básica se encareció más o menos que el resto
             "cba_real_var_pct": float(((c12[k] / c12.ipc).mean() / (c0[k] / c0.ipc).mean() - 1) * 100),
         }
@@ -772,7 +780,7 @@ def canasta():
                 "anio_min_alimentos_real": int(completos.idxmin()), "ajustes": ajustes,
                 "definicion_periodos": "cociente de promedios"},
         "cba": {"ultimo_mes": f_cba.strftime("%Y-%m"), "mes_12_antes": (f_cba - pd.DateOffset(months=12)).strftime("%Y-%m"),
-                "anio_base": ANIO_CBA, "desde": cba.index[0].strftime("%Y-%m"),
+                "anio_base": ANIO_CBA, "anio_2": ANIO_CBA_2, "desde": cba.index[0].strftime("%Y-%m"),
                 "ventana_reciente": {"desde": c12.index[0].strftime("%Y-%m"), "hasta": f_cba.strftime("%Y-%m")},
                 "smn": float(ult.smn), "horas_mes_supuesto": HORAS_MES, "ipc_var12_pct": ipc_var12, **reg},
         "doc": CBA_PESOS_DOC,
