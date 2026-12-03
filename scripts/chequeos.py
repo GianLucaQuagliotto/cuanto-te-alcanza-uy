@@ -327,6 +327,7 @@ else:
     html = open(os.path.join(RAIZ, "web", "index.html"), encoding="utf-8").read()
     texto = re.sub(r"<[^>]+>", " ", re.sub(r"<span class=\"num\">0\d</span>|<span>0\d</span>", "", html))
     texto = re.sub(r"\b100\b", "", texto)
+    texto = re.sub(r"\bD3\b", "", texto)       # nombre de la librería de gráficos (7g), no una cifra
     ok(not re.search(r"\d", texto), "Web: index.html sin cifras escritas a mano")
 
 # ================================================================ E) nafta (capítulo 02)
@@ -838,6 +839,122 @@ else:
        and round(cm["int"]["pct_smn_2020"], 2) == 24.18 and round(cm["int"]["horas_smn_2020"], 1) == 45.9
        and round(cm["mvd"]["horas_smn_reciente"], 1) == 51.9,
        "Canasta 2020 (valor fijado tras recálculo independiente): Montevideo 28,12 % del SMN = 53,4 h; Interior 24,18 % = 45,9 h; hoy Mvd 51,9 h")
+
+# ------------------------------------------------------------------ 7e: selector de año, Montevideo e Interior
+print("\n== Fase 7e: selector de año, Montevideo e Interior ==")
+if os.path.exists(ruta_k):
+    S7, N7e, A7e, C7e = (_j(n) for n in ("salario_real.json", "nafta.json", "alquiler.json", "canasta.json"))
+    K7 = _j("conclusion.json")
+
+    def _prom(filas, a, f):
+        """Promedio simple de un año con 12 meses (camino propio: listas de Python, sin pandas)."""
+        xs = [f(r) for r in filas if r["mes"].startswith(f"{a}-")]
+        return sum(xs) / 12 if len(xs) == 12 and all(x is not None for x in xs) else None
+
+    def _ventana(filas, v):
+        xs = [r for r in filas if v["desde"] <= r["mes"] <= v["hasta"]]
+        assert len(xs) == 12
+        return xs
+
+    def _rel(a, b):
+        return abs(a / b - 1)
+
+    # 1) Cada variación del selector, recalculada desde las series mensuales del JSON para todos los años
+    sr, nf, aq, al = S7["series"], N7e["series"], A7e["ipc"], C7e["ipc"]
+    w_sr, w_nf = _ventana(sr, S7["cifras"]["ventana_reciente"]), _ventana(nf, N7e["cifras"]["ventana_reciente"])
+    w_aq, w_al = _ventana(aq, A7e["cifras"]["ipc"]["ventana_reciente"]), _ventana(al, C7e["cifras"]["ipc"]["ventana_reciente"])
+    def _m(xs, f):
+        return sum(f(r) for r in xs) / len(xs)
+    def _poder(w, filas, a, kp):
+        b_s, b_p = _prom(filas, a, lambda r: r["salario_real"]), _prom(filas, a, lambda r: r[kp])
+        return None if b_s is None or b_p is None else ((_m(w, lambda r: r["salario_real"]) / b_s) / (_m(w, lambda r: r[kp]) / b_p) - 1) * 100
+    cba = C7e["cba"]
+    w_cb = _ventana(cba, C7e["cifras"]["cba"]["ventana_reciente"])
+    h12 = _m(w_cb, lambda r: r["mvd"]) / _m(w_cb, lambda r: r["smn"]) * C7e["cifras"]["cba"]["horas_mes_supuesto"]
+    def _horas(a):
+        b_c, b_s = _prom(cba, a, lambda r: r["mvd"]), _prom(cba, a, lambda r: r["smn"])
+        return None if b_c is None else (h12 / (b_c / b_s * C7e["cifras"]["cba"]["horas_mes_supuesto"]) - 1) * 100
+    nafta_desde = int(N7e["cifras"]["contraste_ipc"]["desde"][:4])
+    recalc = {
+        "salario_real": lambda a: (None if _prom(sr, a, lambda r: r["salario_real"]) is None else
+                                   (_m(w_sr, lambda r: r["salario_real"]) / _prom(sr, a, lambda r: r["salario_real"]) - 1) * 100),
+        "smn_real": lambda a: (None if _prom(sr, a, lambda r: r["smn_real"]) is None else
+                               (_m(w_sr, lambda r: r["smn_real"]) / _prom(sr, a, lambda r: r["smn_real"]) - 1) * 100),
+        "nafta_poder": lambda a: _poder(w_nf, nf, a, "precio_real") if a >= nafta_desde else None,
+        "alquiler_poder": lambda a: _poder(w_aq, aq, a, "alquiler_real"),
+        "canasta_horas": _horas,
+        "alimentos_poder": lambda a: _poder(w_al, al, a, "alimentos_real"),
+    }
+    sel = K7["selector"]
+    ok([i["id"] for i in sel["indicadores"]] == list(recalc), "Selector: seis indicadores (salario real, SMN real, nafta, alquiler, canasta en horas, comida)")
+    errores, n_val, dif_max = [], 0, 0.0
+    for ind in sel["indicadores"]:
+        for a in sel["anios"]:
+            r = recalc[ind["id"]](a)
+            v = ind["var_pct"].get(str(a))
+            if (r is None) != (v is None):
+                errores.append(f"{ind['id']} {a}: JSON {v} / recálculo {r}")
+            elif r is not None:
+                n_val += 1
+                dif_max = max(dif_max, abs(r - v))
+                if abs(r - v) > 1e-4 or ind["mejora"][str(a)] != (v * next(f["sentido"] for f in K7["filas"] if f["id"] == ind["id"]) > 0):
+                    errores.append(f"{ind['id']} {a}")
+    ok(not errores, f"Selector: {n_val} variaciones recalculadas desde las series mensuales (otro camino), dif. máx. {dif_max:.1e} pp; "
+                    "«—» exactamente donde falta un año completo" + (f" — FALLAN: {errores[:5]}" if errores else ""))
+    # 2) En 2010 y 2020 (y 2011/2016 donde la tabla compara con esos años) el selector da lo mismo que la tabla auditada
+    errores = []
+    for ind in sel["indicadores"]:
+        fila = next(f for f in K7["filas"] if f["id"] == ind["id"])
+        for c in fila["comp"]:
+            if c is not None and abs(ind["var_pct"][str(c["anio"])] - c["var_pct"]) > 1e-9:
+                errores.append(f"{ind['id']} {c['anio']}")
+    ok(not errores and sel["atajos"] == [2010, 2020] and sel["inicial"] == 2010,
+       "Selector = tabla auditada en 2010 y 2020 (y en 2011 y 2016, primeros años de alquiler, comida y canasta)"
+       + (f" — FALLAN: {errores}" if errores else ""))
+    _v = {i["id"]: i["var_pct"] for i in sel["indicadores"]}
+    ok("2010" not in _v["alquiler_poder"] and "2010" not in _v["alimentos_poder"] and "2010" not in _v["canasta_horas"]
+       and "2009" not in _v["nafta_poder"] and "2010" in _v["nafta_poder"],
+       f"Selector: alquiler y comida desde 2011, canasta desde 2016, nafta desde {nafta_desde} (contraste con el IPC); antes, «—»")
+    ok(abs(sel["indicadores"][4]["valor_anio"]["2016"] - C7e["cifras"]["cba"]["mvd"]["horas_smn_base"]) < 1e-9
+       and abs(sel["indicadores"][4]["valor_anio"]["2020"] - C7e["cifras"]["cba"]["mvd"]["horas_smn_2020"]) < 1e-9,
+       "Selector: horas de la canasta en 2016 y 2020 = las auditadas (56,1 h y 53,4 h)")
+
+    # 4) Montevideo e Interior: canasta (último mes) y alquiler (rango de los otros 18 departamentos), desde las tablas limpias
+    cb_l = leer("canasta_basica_ine.csv", ["fecha"])
+    cb_l = cb_l[(cb_l.metodologia == 2017) & (cb_l.canasta == "cba")]
+    f_u = cb_l.fecha.max()
+    v_m = float(cb_l[(cb_l.fecha == f_u) & (cb_l.region == "Montevideo")].valor.iloc[0])
+    v_i = float(cb_l[(cb_l.fecha == f_u) & (cb_l.region == "Interior")].valor.iloc[0])
+    cc7 = C7e["cifras"]["cba"]
+    ok(f_u.strftime("%Y-%m") == cc7["ultimo_mes"] and abs((v_i / v_m - 1) * 100 - cc7["int_vs_mvd_pct"]) < 1e-9
+       and round(cc7["int_vs_mvd_pct"], 1) == -14.1,
+       f"Canasta: Interior {(v_i / v_m - 1) * 100:+.1f} % frente a Montevideo en {cc7['ultimo_mes']} (${v_i:,.0f} vs ${v_m:,.0f}; tabla limpia del INE)")
+    pa = A7e["cifras"]["panel"]
+    u_l = alq[(alq.serie == "abierta") & (alq.fecha == alq[alq.serie == "abierta"].fecha.max())]
+    u_l = u_l[~u_l.codigo_depto.isin(["00", "01"])]
+    lo_l, hi_l = u_l.loc[u_l.precio_promedio.idxmin()], u_l.loc[u_l.precio_promedio.idxmax()]
+    it = pa["interior"]
+    ok(len(u_l) == 18 == it["n_deptos"] and (lo_l.departamento, float(lo_l.precio_promedio)) == (it["min"]["departamento"], it["min"]["precio"])
+       and (hi_l.departamento, float(hi_l.precio_promedio)) == (it["max"]["departamento"], it["max"]["precio"]),
+       f"Alquiler fuera de Montevideo ({pa['ultimo_mes']}): de ${it['min']['precio']:,.0f} ({it['min']['departamento']}) "
+       f"a ${it['max']['precio']:,.0f} ({it['max']['departamento']}), tabla limpia del INE")
+    # 5) Calculadora de canasta con sus valores por defecto (7f: 4 personas, Interior, 190 h, salario mínimo vigente)
+    ts_c = open(ruta("web", "src", "canasta.ts"), encoding="utf-8").read()
+    n_def = int(re.search(r"PERSONAS_DEFECTO = (\d+)", ts_c).group(1))
+    r_def = re.search(r'REGION_DEFECTO = "(\w+)"', ts_c).group(1)
+    _sv = smn.sort_values("fecha_vigencia")
+    smn_u = float(_sv[_sv.fecha_vigencia <= f_u].importe_pesos_uy.iloc[-1])
+    desde_u = _sv[_sv.fecha_vigencia <= f_u].fecha_vigencia.iloc[-1].strftime("%Y-%m")
+    hh = cc7["horas_mes_supuesto"]
+    canasta_l = n_def * v_i
+    web = n_def * cc7["int"]["cba"]
+    ok(n_def == 4 and r_def == "int" and smn_u == cc7["smn"] and desde_u == cc7["smn_desde"] == S7["cifras"]["smn_vigente"]["desde"]
+       and abs(canasta_l - web) < 1e-6,
+       f"Calculadora de canasta por defecto ({n_def} personas, Interior, {hh} h, SMN ${smn_u:,.0f} desde {desde_u}): "
+       f"${canasta_l:,.0f} = {canasta_l / smn_u * 100:.1f} % del sueldo, {canasta_l / (smn_u / hh):.0f} h, cubre {smn_u / canasta_l:.1f} veces")
+    # 5) Supuesto de horas: 190 h por mes = 44 h semanales × 52 semanas ÷ 12, redondeado
+    ok(C7e["cifras"]["cba"]["horas_mes_supuesto"] == N7e["cifras"]["horas_mes_supuesto"] == int(44 * 52 / 12) == 190,
+       f"Supuesto de 190 horas por mes en nafta y canasta: 44 h semanales × 52 ÷ 12 = {44 * 52 / 12:.1f}, sin decimales")
 
 print()
 if FALLAS:

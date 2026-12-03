@@ -63,15 +63,19 @@ async function iniciar() {
     `Promedio de los últimos 12 meses con datos (${ventana}) frente al promedio de ${ANIO_REF}. En ese lapso, los salarios en pesos fueron ${pct(c.ims_nominal_var_pct)} ` +
     `${c.ims_nominal_var_pct >= 0 ? "más altos" : "más bajos"} que en ${ANIO_REF} y los precios ${subio(c.ipc_var_pct, false)} ` +
     `${pct(c.ipc_var_pct)}. Frente a ${ANIO_REF_2}, el salario real ${subio(c2.salario_real_var_pct)} ${pct(c2.salario_real_var_pct)}.`;
+  $("salario-intro").innerHTML =
+    `<p>El <strong>salario real</strong> es el índice medio de salarios del INE dividido por el índice de precios (IPC): ` +
+    `mide cuánto se puede comprar con el sueldo promedio del trabajo formal, no cuántos pesos se cobran. El ` +
+    `<strong>salario mínimo nacional</strong> (SMN) es el piso mensual que fija el Poder Ejecutivo por decreto: ` +
+    `${pesos(cifras.smn_vigente.importe)} desde ${mesLargo(cifras.smn_vigente.desde)}.</p>` +
+    `<p>Uno es un mínimo legal y el otro un promedio de todos los sueldos. Frente a ${ANIO_REF}, el mínimo subió más en ` +
+    `términos reales (${pctSigno(c.smn_real_var_pct)}) que el salario real promedio (${pctSigno(c.salario_real_var_pct)}).</p>`;
   $("salario-texto-smn").innerHTML =
-    `La línea celeste es el <strong>salario mínimo nacional</strong>, que vale ${pesos(cifras.smn_vigente.importe)} ` +
-    `desde ${mesLargo(cifras.smn_vigente.desde)}. Para compararlo en el tiempo se lo expresa en pesos de ` +
+    `La línea celeste es el <strong>salario mínimo nacional</strong>. Para compararlo en el tiempo se lo expresa en pesos de ` +
     `${mesLargo(meta.pesos_de)} con el IPC (cálculo propio): en los últimos doce meses promedió ` +
     `${pesos(cifras.smn_real_prom_reciente)} de ${mes(meta.pesos_de)}, ${pct(c.smn_real_var_pct)} ` +
     `${c.smn_real_var_pct >= 0 ? "más" : "menos"} que en ${ANIO_REF} en términos reales.`;
-  $("salario-fuente").textContent =
-    `Fuente: INE, Índice Medio de Salarios (salario real), Salario Mínimo Nacional e IPC (consultado el ${consultado}). ` +
-    `Salario mínimo real: elaboración propia.`;
+  $("salario-fuente").textContent = "Fuente: INE; elaboración propia.";
 
   graficoSalario(datos, {
     lienzo: $("lienzo-salario"), tooltip: $("tooltip"), selBase: $<HTMLSelectElement>("sel-base"),
@@ -91,31 +95,12 @@ async function iniciar() {
   ];
   tablaYCsv(series, cols, $("tabla-salario"), $("btn-csv"), "salario_real_uruguay.csv");
 
-  // ---- límites (fechas y meses salen de los datos)
-  $("limite-smn").innerHTML =
-    `<strong>El salario mínimo real es un cálculo propio.</strong> En cada mes se toma el último ajuste vigente y se ` +
-    `lo divide por el IPC de ese mes. El último ajuste publicado rige desde ${mesLargo(cifras.smn_vigente.desde)} y se ` +
-    `supone vigente hasta ${mesLargo(cifras.ultimo_mes)}, el último mes con IPC.`;
-  $("limite-smn-desde").innerHTML =
-    `<strong>Salario mínimo desde ${cifras.smn_desde.slice(0, 4)}.</strong> La serie anterior no se muestra hasta ` +
-    `contrastarla con una segunda fuente.`;
-
-  $("ipc-base").textContent = mesLargo(meta.ipc_base_actual);
-
-  // ---- metodología
+  // ---- metodología (controles de calidad)
   $("metodo-calculos").innerHTML =
-    `<strong>Salario real:</strong> serie publicada por el INE (julio 2008 = 100) en todos los meses menos dos. ` +
-    `Como control, se la recalculó con el índice medio de salarios (IMS) nominal y el IPC, los dos del INE: ` +
-    `<span class="formula">salario real = (IMS del mes ÷ IMS de julio 2008) ÷ (IPC del mes ÷ IPC de julio 2008) × 100</span>. ` +
-    `Coincide en ${cine.coinciden} de ${cine.meses} meses (diferencia máxima ${pct(cine.dif_max_resto_pct, 2)}, por redondeo). ` +
-    `En ${cine.diferencias.map((d) => mesLargo(d.mes)).join(" y ")} no coincide: en esos meses la variación del IMS y la del IPC ` +
-    `que publica el INE son las mismas que salen de sus índices, y al mes siguiente la serie del INE vuelve a coincidir con el cálculo. ` +
-    `En esos dos meses se usa IMS ÷ IPC (tabla «Diferencias conocidas»). ` +
-    `<strong>Salario mínimo real:</strong> importe ` +
-    `vigente en cada mes × IPC de ${mesLargo(meta.pesos_de)} ÷ IPC del mes. <strong>Variaciones:</strong> promedio de ` +
-    `los últimos doce meses con datos (${ventana}) contra el promedio de un año calendario completo; comparar ciclos de ` +
-    `doce meses evita el efecto de los meses de ajuste salarial. <strong>Año base:</strong> cada curva se divide por su ` +
-    `promedio en el año elegido y se multiplica por 100. Datos generados el ${dia(meta.generado)}.`;
+    `<strong>Salario real:</strong> la serie del INE coincide con IMS ÷ IPC en ${cine.coinciden} de ${cine.meses} meses ` +
+    `(diferencia máxima ${pct(cine.dif_max_resto_pct, 2)}, por redondeo). En ${cine.diferencias.map((d) => mesLargo(d.mes)).join(" y ")} ` +
+    `no coincide, aunque las variaciones del IMS y del IPC publicadas sí cierran y al mes siguiente la serie vuelve a coincidir: ` +
+    `en esos dos meses se usa el cálculo. Datos generados el ${dia(meta.generado)}.`;
   $("tabla-diferencias").innerHTML = cine.diferencias.map((d) => `
     <tr><td>${mes(d.mes)}</td><td>${dec2(d.ine)}</td><td>${dec2(d.recalculado)}</td>
     <td>${d.dif >= 0 ? "+" : "−"}${dec2(Math.abs(d.dif))} (${pctSigno(d.dif_pct, 2)})</td></tr>`).join("");
@@ -180,7 +165,7 @@ function autorYPie() {
     $("pie-codigo").hidden = false;
   }
   $("pie-fuentes").innerHTML =
-    `Datos oficiales: ${FUENTES_PIE.join(" · ")}. Elaboración propia. <a href="#metodologia">Ver todas las fuentes</a>`;
+    `Datos oficiales: ${FUENTES_PIE.join(" · ")}. Elaboración propia. <a href="#metodo-fuentes">Ver todas las fuentes</a>`;
 }
 autorYPie();
 

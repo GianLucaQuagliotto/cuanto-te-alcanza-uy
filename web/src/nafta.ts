@@ -1,7 +1,7 @@
 // Capítulo 02 — Nafta: textos (todas las cifras salen de nafta.json), gráfico, calculadora,
 // tabla/CSV, límites y fuentes.
 import { mean } from "d3-array";
-import { dia, menosDe, mes, mesLargo, nombreMes, pct, pesos, pesosLitro, sig } from "./formato";
+import { dia, menosDe, mes, nombreMes, pct, pesos, pesosLitro, sig } from "./formato";
 import { graficoNafta } from "./grafico_nafta";
 import { tablaYCsv, type Columna } from "./tabla";
 import type { DatosNafta, FilaNafta } from "./tipos";
@@ -21,20 +21,17 @@ export async function capituloNafta(anioRef: string, anioRef2: string) {
   const c2 = cifras.comparaciones[anioRef2];
   const v = cifras.ventana_reciente;
   const ventana = `${mes(v.desde)} a ${mes(v.hasta)}`;
-  const consultado = dia(meta.fuentes[0].consultado);
   const pv = cifras.precio_vigente;
 
   // ---- titular y bajada
   $("nafta-titulo").textContent =
     `Un salario mínimo compra ${entero(cifras.litros_smn_prom_reciente)} litros de nafta, ${pct(c.litros_smn_var_pct, 0)} ${masMenos(c.litros_smn_var_pct)} que en ${anioRef}`;
   $("nafta-bajada").textContent =
-    `Promedio de los últimos 12 meses con datos (${ventana}) frente al promedio de ${anioRef}. En ese lapso el litro de nafta súper ` +
+    `Mismo período que el capítulo 01: los 12 meses de ${ventana} frente al promedio de ${anioRef}. En ese lapso el litro de nafta súper ` +
     `costó ${pct(c.precio_real_var_pct)} ${masMenos(c.precio_real_var_pct)} que en ${anioRef} descontada la inflación, y el salario ` +
     `promedio compró ${pct(c.poder_compra_var_pct)} ${masMenos(c.poder_compra_var_pct)} litros. Frente a ${anioRef2}, un ` +
     `salario mínimo compra ${pct(c2.litros_smn_var_pct)} ${masMenos(c2.litros_smn_var_pct)} litros.`;
-  $("nafta-fuente").textContent =
-    `Fuente: ANCAP, precios de venta al público; INE, IPC, Índice Medio de Salarios y Salario Mínimo Nacional ` +
-    `(consultado el ${consultado}). Precio real, litros y poder de compra: elaboración propia.`;
+  $("nafta-fuente").textContent = "Fuente: ANCAP e INE; elaboración propia.";
 
   graficoNafta(datos, +anioRef, {
     lienzo: $("lienzo-nafta"), tooltip: $("tooltip"), selMetrica: $<HTMLSelectElement>("sel-metrica"),
@@ -83,12 +80,9 @@ export async function capituloNafta(anioRef: string, anioRef2: string) {
   inHoras.value = String(cifras.horas_mes_supuesto);
   inTanque.value = String(cifras.tanque_litros_supuesto);
   selAnio.replaceChildren(...cifras.anios_base.map((a) => new Option(String(a), String(a), String(a) === anioRef, String(a) === anioRef)));
+  const sv = cifras.smn_vigente.desde;
   $("calc-sueldo-ayuda").textContent =
-    `Viene cargado el salario mínimo nacional (${pesos(cifras.smn_vigente.importe)} desde ${mesLargo(cifras.smn_vigente.desde)}, el monto ` +
-    `mensual que fija el decreto). Podés poner tu sueldo líquido: así el resultado queda sobre lo que efectivamente cobrás.`;
-  $("calc-supuestos").textContent =
-    `Precio: ${pesosLitro(pv.precio)} el litro de nafta súper («${pv.producto}»), vigente desde el ${dia(pv.desde)} según ANCAP. ` +
-    `Las horas por mes (${cifras.horas_mes_supuesto}, unas ${entero((cifras.horas_mes_supuesto * 12) / 52)} por semana) y el tanque (${cifras.tanque_litros_supuesto} litros) son supuestos: cambialos.`;
+    `Valores por defecto: salario mínimo de ${nombreMes(+sv.slice(5, 7))} ${sv.slice(0, 4)} (${pesos(cifras.smn_vigente.importe)}). Todo es editable.`;
 
   // Misma definición que las cifras de la página (cociente de promedios): poder de compra de un
   // período = promedio del salario real ÷ promedio del precio real.
@@ -128,25 +122,18 @@ export async function capituloNafta(anioRef: string, anioRef2: string) {
   tablaYCsv(series, cols, $("tabla-nafta"), $("btn-csv-nafta"), "nafta_uruguay.csv");
 
   // ---- límites, metodología y fuentes
-  $("limite-nafta").innerHTML =
-    `<strong>Nafta: precio publicado por ANCAP.</strong> Es el precio de venta al público de la lista histórica de ANCAP, ` +
-    `cuya nota dice que «los precios actuales incluyen los impuestos correspondientes». El promedio de cada mes coincide con el precio medio ` +
-    `de la nafta en el IPC del INE (publicado hasta ${mes(meta.ipc_base_actual)}; después, proyectado con el índice de la nafta de la base 2022) ` +
-    `en los ${cifras.contraste_ipc.meses} meses con dato (${mes(cifras.contraste_ipc.desde)} a ${mes(cifras.contraste_ipc.hasta)}), ` +
-    `con una diferencia máxima de ${uno(cifras.contraste_ipc.dif_max_pct)} %. Antes de ${cifras.contraste_ipc.desde.slice(0, 4)} ` +
-    `no hay una segunda fuente oficial para contrastar la lista de ANCAP: si faltara algún cambio de precio, no se vería. ` +
-    `Antes de ${cifras.contraste_ipc.desde.slice(0, 4)}, el tramo más largo sin cambios es el que va del ${dia(cifras.precio_fijo_mas_largo.desde)} al ${dia(cifras.precio_fijo_mas_largo.hasta)} ` +
-    `(${entero(cifras.precio_fijo_mas_largo.dias)} días): la lista no registra cambios en ningún combustible. Puede ser un período sin ajustes ` +
-    `o un cambio que falta en la lista; no se pudo comprobar [sin verificar]. Por eso el gráfico arranca en ` +
-    `${cifras.contraste_ipc.desde.slice(0, 4)} y la serie completa se rotula como de una sola fuente.`;
+  const ca = cifras.contraste_ipc, pf = cifras.precio_fijo_mas_largo, a0 = ca.desde.slice(0, 4);
+  $("limite-supuestos").innerHTML =
+    `<strong>Supuestos y tramos de una sola fuente.</strong> Las ${cifras.horas_mes_supuesto} horas por mes (unas ` +
+    `${entero((cifras.horas_mes_supuesto * 12) / 52)} por semana) son un supuesto: no se encontró en IMPO una norma general que fije esa ` +
+    `jornada, y se pueden cambiar en las calculadoras. Antes de ${a0} el precio de ANCAP no tiene otra fuente con qué contrastarlo ` +
+    `(entre el ${dia(pf.desde)} y el ${dia(pf.hasta)} la lista no registra ningún cambio, y no se pudo comprobar si falta alguno): por eso ` +
+    `el gráfico arranca en ${a0}. El salario mínimo se muestra desde ${cifras.smn_desde.slice(0, 4)}.`;
   $("metodo-nafta").innerHTML =
-    `<strong>Nafta:</strong> cada precio de ANCAP rige desde su fecha hasta el siguiente; el precio de cada mes es el promedio ` +
-    `ponderado por los días en que rigió cada uno (como el IPC, que promedia el mes). <strong>Precio real:</strong> precio del mes × IPC de ` +
-    `${mesLargo(meta.pesos_de)} ÷ IPC del mes. <strong>Litros por salario mínimo:</strong> salario mínimo vigente ÷ precio del mes. ` +
-    `<strong>Poder de compra en nafta:</strong> salario real del INE (el del capítulo 01) ÷ precio real, con ${anioRef} = 100. ` +
-    `<strong>Comparaciones entre períodos</strong> (titular, bajada y calculadora): ${cifras.definicion_periodos}, es decir, ` +
-    `salario real promedio del período ÷ precio real promedio del período. Así cada variación del capítulo 02 se deduce de las ` +
-    `del capítulo 01: (1 + variación de los litros) = (1 + variación del salario real) ÷ (1 + variación del precio real).`;
+    `<strong>Nafta:</strong> el precio de cada mes promedia los precios de ANCAP según los días en que rigió cada uno. Coincide con ` +
+    `el precio medio de la nafta en el IPC (publicado hasta ${mes(meta.ipc_base_actual)}; después, proyectado con su índice) en los ` +
+    `${ca.meses} meses de ${mes(ca.desde)} a ${mes(ca.hasta)}, con una diferencia máxima de ${uno(ca.dif_max_pct)} %. Cada variación ` +
+    `del capítulo se deduce de las del 01: (1 + variación de los litros) = (1 + variación del salario) ÷ (1 + variación del precio real).`;
   const tbody = $("tabla-fuentes");
   const ya = new Set([...tbody.querySelectorAll("td.chico:nth-child(3)")].map((td) => td.textContent));
   tbody.insertAdjacentHTML("beforeend", meta.fuentes.filter((f) => !ya.has(f.archivo)).map((f) => `

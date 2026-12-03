@@ -73,6 +73,7 @@
           <p class="capitulo__num"><span>01</span> Salario real</p>
           <h2 id="salario-titulo" class="titular"></h2>
           <p class="bajada" id="salario-bajada"></p>
+          <div class="texto texto--intro" id="salario-intro"></div>
 
           <figure class="grafico" id="graf-salario">
             <div class="controles">
@@ -111,11 +112,6 @@
           </figure>
 
           <div class="texto">
-            <p>
-              El <strong>salario real</strong> mide cuánto se puede comprar con un sueldo: es el índice de salarios
-              del INE dividido por el índice de precios al consumo. Si los sueldos suben más que los precios, el
-              salario real sube.
-            </p>
             <p id="salario-texto-smn"></p>
             <p>
               Con el selector de año base se puede comparar contra cualquier año: todas las curvas se recalculan
@@ -176,7 +172,6 @@
               <label class="control">
                 <span>Tu sueldo mensual ($)</span>
                 <input type="number" id="calc-sueldo" min="1" step="1" inputmode="numeric" aria-describedby="calc-sueldo-ayuda" />
-                <small id="calc-sueldo-ayuda"></small>
               </label>
               <label class="control">
                 <span>Horas de trabajo por mes</span>
@@ -191,14 +186,17 @@
                 <select id="calc-anio"></select>
               </label>
             </div>
+            <p class="calc__ayuda" id="calc-sueldo-ayuda"></p>
             <output class="calc__resultado" id="calc-resultado" for="calc-sueldo calc-horas calc-tanque calc-anio" aria-live="polite"></output>
-            <p class="fuente" id="calc-supuestos"></p>
           </form>
 
-          <div class="texto">
-            <p id="nafta-texto-productos"></p>
-            <p id="nafta-texto-moneda"></p>
-          </div>
+          <details class="plegable">
+            <summary>Cómo se armó la serie</summary>
+            <div class="texto">
+              <p id="nafta-texto-productos"></p>
+              <p id="nafta-texto-moneda"></p>
+            </div>
+          </details>
         </div>
       </section>
 
@@ -271,6 +269,8 @@
             </figcaption>
           </figure>
           <div class="texto"><p id="alq-panel-texto"></p></div>
+          <h3 class="subtitulo">Montevideo y el Interior</h3>
+          <ul class="lista lista--comparar" id="alq-mvd-interior"></ul>
 
           <h3 class="subtitulo">Por departamento: alquileres con garantía y último Censo</h3>
           <figure class="grafico mapa" id="graf-mapa">
@@ -366,6 +366,8 @@
             </figcaption>
           </figure>
           <div class="texto"><p id="cba-texto"></p></div>
+          <h3 class="subtitulo">Montevideo y el Interior</h3>
+          <ul class="lista lista--comparar" id="cba-mvd-interior"></ul>
 
           <form class="calc" id="calc-canasta" aria-labelledby="calc-canasta-titulo" onsubmit="return false">
             <h3 id="calc-canasta-titulo" class="calc__titulo">¿Cuánto de tu sueldo se lleva la canasta básica de alimentos?</h3>
@@ -373,7 +375,6 @@
               <label class="control">
                 <span>Tu sueldo mensual ($)</span>
                 <input type="number" id="calcc-sueldo" min="1" step="1" inputmode="numeric" aria-describedby="calcc-sueldo-ayuda" />
-                <small id="calcc-sueldo-ayuda"></small>
               </label>
               <label class="control">
                 <span>Personas en el hogar</span>
@@ -391,8 +392,8 @@
                 <input type="number" id="calcc-horas" min="1" step="1" inputmode="numeric" />
               </label>
             </div>
+            <p class="calc__ayuda" id="calcc-sueldo-ayuda"></p>
             <output class="calc__resultado" id="calcc-resultado" for="calcc-sueldo calcc-personas calcc-region calcc-horas" aria-live="polite"></output>
-            <p class="fuente" id="calcc-supuestos"></p>
           </form>
 
           <h3 class="subtitulo">Cuánto subieron los alimentos frente a los sueldos (IPC)</h3>
@@ -430,18 +431,24 @@
       <!-- 05 Conclusión: todo sale de conclusion.json (conclusion.ts) -->
       <section id="conclusion" class="capitulo" aria-labelledby="conclusion-titulo">
         <div class="ancho">
-          <p class="capitulo__num"><span>05</span> Conclusión: ¿Cuánto te alcanza hoy?</p>
+          <p class="capitulo__num"><span>05</span> Conclusión</p>
           <h2 id="conclusion-titulo" class="titular"></h2>
           <p class="bajada" id="conclusion-bajada"></p>
-          <div class="tabla-fuentes tabla-conclusion" role="region" aria-label="Hoy frente a 2010 y a 2020" tabindex="0">
+          <h3 class="subtitulo">Lo que muestran los datos</h3>
+          <ul class="tarjetas" id="conclusion-tarjetas"></ul>
+          <h3 class="subtitulo">Todos los indicadores, frente al año que elijas</h3>
+          <div class="controles controles--conclusion">
+            <label class="control">
+              <span>Comparar con el año…</span>
+              <select id="sel-conclusion"></select>
+            </label>
+            <div class="atajos" id="conclusion-atajos" role="group" aria-label="Atajos de año"></div>
+          </div>
+          <div class="tabla-fuentes tabla-conclusion" role="region" aria-label="Indicadores frente al año elegido" tabindex="0">
             <table id="tabla-conclusion"></table>
           </div>
           <p class="cifras-leyenda" id="conclusion-leyenda"></p>
           <p class="fuente" id="conclusion-fuente"></p>
-          <h3 class="subtitulo">Capítulo por capítulo</h3>
-          <div class="texto" id="conclusion-frases"></div>
-          <h3 class="subtitulo">Qué no dice este análisis</h3>
-          <div class="texto"><p id="conclusion-limites"></p></div>
         </div>
       </section>
 
@@ -452,28 +459,16 @@
           <h2 id="limites-titulo" class="titular">Lo que estos datos no dicen</h2>
           <ul class="lista" id="lista-limites">
             <li>
-              <strong>Promedios no son personas.</strong> El índice de salarios es un promedio: hay sectores y
-              personas a los que les fue mejor y otros a los que les fue peor.
+              <strong>Promedios del trabajo formal.</strong> El índice de salarios es un promedio: a algunos sectores y
+              personas les fue mejor y a otros peor. Según el INE, cubre solo a los asalariados formales (sin informales
+              ni zafrales) y mide el salario líquido, después de aportes e IRPF.
             </li>
-            <li>
-              <strong>Solo trabajo formal.</strong> Según la nota metodológica del INE, el índice cubre a los
-              trabajadores permanentes en relación de dependencia de los sectores público y privado formal; no
-              incluye a los trabajadores informales ni zafrales. Mide el salario líquido (después de aportes e IRPF).
-            </li>
-            <li>
-              <strong>Una canasta promedio.</strong> El IPC mide los precios de la canasta de un hogar promedio,
-              no la de cada hogar. En <span id="ipc-base"></span> el INE cambió la canasta y sus ponderaciones; la
-              serie que se usa es la oficial encadenada por el INE.
-            </li>
-            <li id="limite-smn"></li>
-            <li id="limite-smn-desde"></li>
-            <li id="limite-nafta"></li>
+            <li id="limite-precios"></li>
             <li id="limite-alquiler"></li>
-            <li id="limite-censo"></li>
-            <li id="limite-canasta"></li>
+            <li id="limite-supuestos"></li>
             <li>
-              <strong>Describir no es explicar.</strong> Los gráficos muestran cómo cambiaron salarios y precios,
-              no por qué cambiaron.
+              <strong>Describir no es explicar.</strong> Los datos muestran cuánto cambiaron salarios y precios, no por
+              qué cambiaron, y no dicen nada de lo que va a pasar.
             </li>
           </ul>
         </div>
@@ -483,34 +478,76 @@
       <section id="metodologia" class="capitulo" aria-labelledby="metodologia-titulo">
         <div class="ancho">
           <p class="capitulo__num">Metodología y fuentes</p>
-          <h2 id="metodologia-titulo" class="titular">De dónde sale cada número</h2>
-          <div class="texto">
-            <p id="metodo-calculos"></p>
-            <h3 class="metodo-sub">Diferencias conocidas</h3>
-            <p>Meses en que el salario real publicado por el INE no coincide con la fórmula de arriba (índice con la misma base). En estos meses la página usa el valor recalculado.</p>
-            <div class="tabla-fuentes" role="region" aria-label="Diferencias conocidas" tabindex="0">
-              <table>
-                <thead><tr><th>Mes</th><th>Publicado por el INE (no se usa)</th><th>IMS ÷ IPC (el que usa la página)</th><th>Diferencia</th></tr></thead>
-                <tbody id="tabla-diferencias"></tbody>
-              </table>
-            </div>
-            <p id="metodo-nafta"></p>
-            <p id="metodo-alquiler"></p>
-            <p id="metodo-canasta"></p>
-            <p id="metodo-sin-verificar">
-              <strong>[sin verificar]:</strong> marca de un dato oficial que no se pudo contrastar con una segunda fuente o que
-              no coincide con un cálculo independiente. Se muestra tal como lo publica la fuente, sin corregirlo ni
-              rellenarlo, y cada caso dice qué valor es, contra qué se comparó y cuánto difiere.
-            </p>
-          </div>
-          <div class="tabla-fuentes" role="region" aria-label="Fuentes" tabindex="0">
+          <h2 id="metodologia-titulo" class="titular">Cómo se hizo</h2>
+          <p class="bajada">Todos los números salen de organismos públicos uruguayos y ninguno se escribió a mano: un programa
+            los calcula desde los archivos oficiales, otro los controla y la página los lee de ahí.</p>
+          <ol class="franja">
+            <li><strong>Descarga</strong><span>Un programa en Python baja cada archivo oficial y anota su origen, fecha y huella digital.</span></li>
+            <li><strong>Limpieza</strong><span>Con pandas, las planillas pasan a tablas ordenadas; los originales no se tocan.</span></li>
+            <li><strong>Cálculo</strong><span>Python y pandas aplican fórmulas fijas, las mismas en todos los capítulos.</span></li>
+            <li><strong>Controles</strong><span>Otro programa en Python compara con valores publicados y recalcula por otro camino.</span></li>
+            <li><strong>Página</strong><span>Hecha con TypeScript, Vite y D3; lee cada cifra de esos resultados y se publica en Vercel.</span></li>
+          </ol>
+          <p class="herramientas"><strong>Herramientas:</strong>
+            <span>Python y pandas (datos)</span> ·
+            <span>TypeScript, Vite y D3 (página)</span> · <span>Vercel (publicación)</span> · <span>GitHub (código)</span></p>
+
+          <h3 class="metodo-sub" id="metodo-fuentes">Fuentes y decisiones por capítulo</h3>
+          <div class="tabla-fuentes tabla-decisiones" role="region" aria-label="Fuentes y decisiones por capítulo" tabindex="0">
             <table>
-              <thead>
-                <tr><th>Organismo</th><th>Dato</th><th>Archivo</th><th>Consultado</th></tr>
-              </thead>
-              <tbody id="tabla-fuentes"></tbody>
+              <thead><tr><th>Capítulo</th><th>Fuentes</th><th>Decisiones y problemas resueltos</th></tr></thead>
+              <tbody id="tabla-decisiones"></tbody>
             </table>
           </div>
+
+          <details class="plegable">
+            <summary>De dónde sale cada número</summary>
+            <div class="tabla-fuentes" role="region" aria-label="De dónde sale cada número" tabindex="0">
+              <table>
+                <thead><tr><th>Indicador</th><th>Fórmula</th><th>Fuente</th></tr></thead>
+                <tbody id="tabla-numeros"></tbody>
+              </table>
+            </div>
+            <div class="texto">
+              <p id="metodo-nafta"></p>
+              <p id="metodo-alquiler"></p>
+              <p id="metodo-canasta"></p>
+            </div>
+            <div class="tabla-fuentes" role="region" aria-label="Fuentes y fechas de consulta" tabindex="0">
+              <table>
+                <thead><tr><th>Organismo</th><th>Dato</th><th>Archivo</th><th>Consultado</th></tr></thead>
+                <tbody id="tabla-fuentes"></tbody>
+              </table>
+            </div>
+          </details>
+
+          <details class="plegable">
+            <summary>Controles de calidad</summary>
+            <div class="texto">
+              <p>Antes de cada cambio, un programa revisa cientos de condiciones: tablas sin meses faltantes, valores iguales a
+                los de los informes del INE y cada cifra de la página igual a la de los datos. Además, las cifras principales se
+                recalcularon desde los originales con otro programa, escrito aparte, y se revisó una por una cada cifra visible.</p>
+              <p id="metodo-calculos"></p>
+              <h3 class="metodo-sub">Diferencias conocidas</h3>
+              <p>Meses en que el salario real publicado por el INE no coincide con el cociente de sus índices (misma base). En estos meses la página usa el valor recalculado.</p>
+              <div class="tabla-fuentes" role="region" aria-label="Diferencias conocidas" tabindex="0">
+                <table>
+                  <thead><tr><th>Mes</th><th>Publicado por el INE (no se usa)</th><th>IMS ÷ IPC (el que usa la página)</th><th>Diferencia</th></tr></thead>
+                  <tbody id="tabla-diferencias"></tbody>
+                </table>
+              </div>
+            </div>
+          </details>
+
+          <details class="plegable">
+            <summary>Glosario y siglas</summary>
+            <dl class="glosario" id="glosario"></dl>
+          </details>
+
+          <details class="plegable">
+            <summary>Reproducirlo</summary>
+            <ol class="pasos" id="pasos-reproducir"></ol>
+          </details>
         </div>
       </section>
 

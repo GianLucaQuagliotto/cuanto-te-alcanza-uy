@@ -4,6 +4,7 @@
 import { mean } from "d3-array";
 import { dia, indice, menosDe, mes, mesLargo, nombreMes, pct, pctSigno, pesos } from "./formato";
 import { graficoLineas, type ConfigLineas } from "./grafico_lineas";
+import { metodologiaFija } from "./metodologia";
 import { tablaYCsv, type Columna } from "./tabla";
 import type { DatosCanasta, FilaCba } from "./tipos";
 
@@ -19,9 +20,9 @@ export async function capituloCanasta() {
   const c = cifras.cba, m = c.mvd, i = c.int, doc = cifras.doc;
   const H = c.horas_mes_supuesto;
   const ci = cifras.ipc;
+  metodologiaFija({ horas: H, ipcBase: mesLargo(meta.ipc_base_actual) });
   const [A1, A2] = Object.keys(ci.comparaciones).sort();
   const p1 = ci.comparaciones[A1], p2 = ci.comparaciones[A2];
-  const consultado = dia(meta.fuentes[0].consultado);
   const ventanaCba = `${mes(c.ventana_reciente.desde)} a ${mes(c.ventana_reciente.hasta)}`;
   const ventanaIpc = `${mes(ci.ventana_reciente.desde)} a ${mes(ci.ventana_reciente.hasta)}`;
 
@@ -73,9 +74,16 @@ export async function capituloCanasta() {
     `alimentos básicos se encarecieron más que el resto de los precios. Aun así pesan menos en el salario mínimo, que en el mismo período subió más que la canasta. ` +
     `Entre ${mesLargo(c.mes_12_antes)} y ${mesLargo(c.ultimo_mes)} la canasta de Montevideo subió ${pct(m.var12_pct)} en pesos, y el IPC ` +
     `general ${pct(c.ipc_var12_pct)}.`;
-  $("cba-fuente").textContent =
-    `Fuente: INE, líneas de pobreza e indigencia per cápita, metodología 2017 (consultado el ${consultado}); INE, Salario Mínimo Nacional. ` +
-    `Porcentaje del salario mínimo y horas: elaboración propia.`;
+  $("cba-fuente").textContent = "Fuente: INE; elaboración propia.";
+  // Montevideo y el Interior (descriptivo, sin causas): cifras del capítulo.
+  $("cba-mvd-interior").innerHTML = [
+    `En ${mesLargo(c.ultimo_mes)}, la canasta de una persona costó <strong>${pesos(m.cba)}</strong> en Montevideo y ${pesos(i.cba)} en el Interior: ` +
+      `en el Interior, un ${pct(c.int_vs_mvd_pct)} ${c.int_vs_mvd_pct < 0 ? "menos" : "más"}.`,
+    `Promedio de ${ventanaCba}: en Montevideo la canasta fue el ${pct(m.pct_smn_reciente)} de un salario mínimo ` +
+      `(${unDec(m.horas_smn_reciente)} horas de trabajo); en el Interior, el ${pct(i.pct_smn_reciente)} (${unDec(i.horas_smn_reciente)} horas).`,
+    `Descontada la inflación, frente a ${c.anio_base} la canasta se encareció en las dos regiones: ${pctSigno(m.cba_real_var_pct)} en Montevideo ` +
+      `y ${pctSigno(i.cba_real_var_pct)} en el Interior.`,
+  ].map((t) => `<li>${t}</li>`).join("");
   const cols: Columna<FilaCba>[] = [
     ["Mes", (f) => mes(f.mes), (f) => f.mes],
     ["Canasta Montevideo ($ por persona)", (f) => pesos(f.mvd), (f) => f.mvd],
@@ -92,11 +100,14 @@ export async function capituloCanasta() {
   const selRegion = $<HTMLSelectElement>("calcc-region");
   const inHoras = $<HTMLInputElement>("calcc-horas");
   inSueldo.value = String(Math.round(c.smn));
-  inPersonas.value = "1";
+  // Valores por defecto (decisión de Gian Luca, 3/12/2026): hogar de 4 personas en el Interior.
+  const PERSONAS_DEFECTO = 4, REGION_DEFECTO = "int";
+  inPersonas.value = String(PERSONAS_DEFECTO);
+  selRegion.value = REGION_DEFECTO;
   inHoras.value = String(H);
   $("calcc-sueldo-ayuda").textContent =
-    `Viene cargado el salario mínimo nacional (${pesos(c.smn)}, el monto mensual que fija el decreto). Podés poner tu sueldo ` +
-    `líquido: así el resultado queda sobre lo que efectivamente cobrás.`;
+    `Valores por defecto: salario mínimo de ${nombreMes(+c.smn_desde.slice(5, 7))} ${c.smn_desde.slice(0, 4)} (${pesos(c.smn)}), ` +
+    `${PERSONAS_DEFECTO} personas, ${REGION[REGION_DEFECTO].replace(/^el /, "")} y ${H} h. Todo es editable.`;
   function calcular() {
     const sueldo = +inSueldo.value, n = Math.round(+inPersonas.value), horas = +inHoras.value;
     const k = selRegion.value as "mvd" | "int";
@@ -113,10 +124,6 @@ export async function capituloCanasta() {
       <p>${parte <= 100 ? `Tu sueldo cubre ${unDec(sueldo / canasta)} veces esa canasta.` : `Tu sueldo no alcanza a cubrir esa canasta.`}</p>
       <p class="calc__nota">Cálculo propio: canasta por persona del INE × ${n === 1 ? "1 persona" : `${n} personas`} (el INE la multiplica así, sin descuento por tamaño del hogar).
         Es un piso de alimentos, no lo que gasta en promedio un hogar.</p>`;
-    $("calcc-supuestos").textContent =
-      `Supuestos: ${n === 1 ? "1 persona" : `${n} personas`}, ${REGION[k]}, ${entero(horas)} horas de trabajo por mes ` +
-      `(${horas === H ? "supuesto por defecto" : `valor elegido; por defecto ${H}`}). ` +
-      `Fuente: INE, Canasta Básica Alimentaria per cápita de ${mes(c.ultimo_mes)}.`;
   }
   for (const e of [inSueldo, inPersonas, selRegion, inHoras]) e.addEventListener("input", calcular);
   calcular();
@@ -163,23 +170,17 @@ export async function capituloCanasta() {
     `${p1.salario_real_var_pct >= 0 ? "más alto" : "más bajo"}: el salario real subió más que el precio real de los alimentos. En los mismos 12 meses, frente al promedio ` +
     `de ${A2}, los alimentos estuvieron ${pct(p2.alimentos_real_var_pct)} ${p2.alimentos_real_var_pct >= 0 ? "más caros" : "más baratos"} ` +
     `y el salario promedio compró ${pct(p2.poder_compra_var_pct)} ${masMenos(p2.poder_compra_var_pct)} alimentos.`;
-  $("alim-fuente").textContent =
-    `Fuente: INE, IPC por división (base octubre 2022), IPC general e Índice Medio de Salarios (consultado el ${dia(meta.fuentes[1].consultado)}). ` +
-    `Comida real y poder de compra: elaboración propia.`;
+  $("alim-fuente").textContent = "Fuente: INE; elaboración propia.";
 
   // ---- límites, metodología y fuentes
-  $("limite-canasta").innerHTML =
-    `<strong>Canasta básica de alimentos (INE): un piso, no el gasto de un hogar.</strong> La Canasta Básica Alimentaria es el valor de la línea de indigencia del INE: ` +
-    `la comida mínima por persona, igual para un adulto que para un niño, y sin descuento por vivir en un hogar grande. Incluye comidas fuera ` +
-    `del hogar y bebidas alcohólicas. Se usa la metodología 2017 (desde ${c.anio_base}); la de 2006 es otra canasta y no se une con esta. ` +
-    `El IPC de alimentos mide cuánto cambian los precios de la canasta de un hogar promedio, no su nivel. Los precios por comercio y por marca ` +
-    `del Sistema de Información de Precios al Consumidor (MEF) no se usan: no forman una canasta y su histórico pesa varios gigabytes.`;
+  $("limite-precios").innerHTML =
+    `<strong>Canastas promedio y un piso de comida.</strong> El IPC mide los precios de la canasta de un hogar promedio, no la de ` +
+    `cada hogar; en ${mesLargo(meta.ipc_base_actual)} el INE la renovó y se usa su serie encadenada. La canasta básica de alimentos del ` +
+    `INE es la línea de indigencia: la comida mínima por persona (incluye comidas fuera del hogar), no lo que gasta un hogar.`;
   $("metodo-canasta").innerHTML =
-    `<strong>Canasta básica:</strong> serie oficial del INE, sin cambios (valores de mayo 2017 actualizados cada mes con índices de clase del ` +
-    `IPC; <a href="${meta.metodologia_url}" rel="noopener">metodología 2017</a>). Se contrastó con los valores publicados en el ` +
-    `informe de pobreza del INE y con una reconstrucción propia con esos índices, que es aproximada (no coincide exactamente). <strong>Canasta en salarios mínimos:</strong> canasta del mes ÷ salario ` +
-    `mínimo vigente ese mes; comparaciones: ${ci.definicion_periodos}, con ${c.anio_base} como primer año completo. <strong>Comida real:</strong> ` +
-    `IPC de alimentos ÷ IPC general. <strong>Poder de compra en comida:</strong> salario real ÷ comida real, con ${A1} como primer año completo del índice.`;
+    `<strong>Canasta básica:</strong> serie oficial del INE sin cambios (<a href="${meta.metodologia_url}" rel="noopener">metodología ` +
+    `2017</a>, desde ${c.anio_base}; la de 2006 es otra canasta y no se une con esta). Coincide con los valores del informe de pobreza ` +
+    `del INE. Los precios por comercio del Sistema de Información de Precios al Consumidor (MEF) no se usan: no forman una canasta.`;
   const tbody = $("tabla-fuentes");
   const ya = new Set([...tbody.querySelectorAll("td.chico:nth-child(3)")].map((td) => td.textContent));
   tbody.insertAdjacentHTML("beforeend", meta.fuentes.filter((f) => !ya.has(f.archivo)).map((f) => `

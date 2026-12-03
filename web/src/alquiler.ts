@@ -28,7 +28,6 @@ export async function capituloAlquiler() {
   const [A1, A2] = Object.keys(ci.comparaciones).sort();
   const c1 = ci.comparaciones[A1], c2 = ci.comparaciones[A2];
   const ventana = `${mes(ci.ventana_reciente.desde)} a ${mes(ci.ventana_reciente.hasta)}`;
-  const consultado = dia(meta.fuentes[0].consultado);
 
   // ---- titular y bajada
   $("alquiler-titulo").textContent =
@@ -81,15 +80,11 @@ export async function capituloAlquiler() {
     `El alquiler real llegó a su máximo en ${ci.anio_pico_alquiler_real} y desde entonces está por debajo de ese máximo. Frente a ${A2}, en los últimos 12 meses los alquileres ` +
     `costaron ${pct(c2.alquiler_real_var_pct)} ${masMenos(c2.alquiler_real_var_pct)} descontada la inflación y el salario promedio paga ` +
     `${pct(c2.poder_compra_var_pct)} ${masMenos(c2.poder_compra_var_pct)} alquiler.`;
-  $("alq-ipc-fuente").textContent =
-    `Fuente: INE, IPC por producto (bases diciembre 2010 y octubre 2022), IPC general e Índice Medio de Salarios (consultado el ${consultado}). ` +
-    `Alquiler real y poder de compra: elaboración propia.`;
+  $("alq-ipc-fuente").textContent = "Fuente: INE; elaboración propia.";
 
   // Meses del panel que se muestran sin boletín técnico del INE con qué contrastarlos (sale de los datos).
   const sinBoletin = !meta.boletines.some((b) => b.mes === p.ultimo_mes);
-  const avisoSinBoletin = sinBoletin
-    ? ` La cifra de ${mes(p.ultimo_mes)} sale del archivo del INE; su boletín técnico no pudo consultarse.`
-    : "";
+  // (el aviso va una sola vez, en «Límites»)
 
   // ---- 2) panel del INE: dos series, nunca unidas
   const serie = (s: FilaPanel["serie"]) => datos.panel.filter((f) => f.serie === s);
@@ -136,12 +131,20 @@ export async function capituloAlquiler() {
     `En la serie cerrada, el alquiler promedio pasó de ser el ${delSmn(p.cerrada.en_smn_ini)} de un salario mínimo en ${mesLargo(p.cerrada.desde)} ` +
     `al ${delSmn(p.cerrada.en_smn_fin)} en ${mesLargo(p.cerrada.hasta)}. En la serie nueva, entre ${mesLargo(p.mes_12_antes)} y ` +
     `${mesLargo(p.ultimo_mes)} el precio promedio ${p.precio_var12_pct_total >= 0 ? "subió" : "bajó"} ${pct(p.precio_var12_pct_total)} en pesos.`;
-  $("alq-panel-fuente").textContent =
-    `Fuente: INE, alquileres vigentes con garantía por departamento, precio promedio y cantidad de contratos (consultado el ${consultado}); ` +
-    `INE, Salario Mínimo Nacional. Porcentaje del salario mínimo: elaboración propia.` + avisoSinBoletin;
+  $("alq-panel-fuente").textContent = "Fuente: INE; elaboración propia.";
+
 
   // ---- 3) mapa por departamento (último mes de la serie nueva)
   const total = datos.departamentos.find((d) => d.codigo_depto === "00")!;
+  // Montevideo y el Interior: solo cifras del mapa y del Censo (descriptivo, sin causas).
+  const mvd = datos.departamentos.find((d) => d.codigo_depto === "01")!;
+  const it = p.interior;
+  $("alq-mvd-interior").innerHTML = [
+    `Montevideo concentra el <strong>${pct(mvd.participacion_pct)}</strong> de los ${entero(total.contratos)} contratos vigentes con garantía del país (${mesLargo(p.ultimo_mes)}).`,
+    `Un alquiler con garantía en Montevideo promedió <strong>${pesos(mvd.precio)}</strong>, el ${delSmn(mvd.en_smn)} de un salario mínimo. ` +
+      `En los otros ${it.n_deptos} departamentos, el promedio va de ${pesos(it.min.precio)} (${it.min.departamento}) a ${pesos(it.max.precio)} (${it.max.departamento}).`,
+    `Según el Censo 2023, alquila el <strong>${pct(mvd.pct_inquilinos)}</strong> de los hogares de Montevideo y el ${pct(total.pct_inquilinos)} de los de todo el país.`,
+  ].map((t) => `<li>${t}</li>`).join("");
   const metricas: Record<string, MetricaMapa> = {
     precio: { clave: "precio", nombre: "Alquiler promedio", fmt: pesos },
     en_smn: { clave: "en_smn", nombre: "Alquiler en salarios mínimos", fmt: delSmn },
@@ -182,11 +185,8 @@ export async function capituloAlquiler() {
   const fuenteMapa = () => {
     const m = metricas[$<HTMLSelectElement>("sel-mapa").value];
     $("mapa-fuente").textContent = esCenso(m)
-      ? `Fuente: INE, Censo 2023 (microdatos, versión noviembre 2026), cifras al 31 de mayo de 2023: una sola foto, no una serie. ` +
-        `Hogares particulares ponderados con el ponderador del INE; viviendas particulares contadas sin ponderar (el INE no las ` +
-        `pondera). Límites: IDE Uruguay. Porcentajes: elaboración propia.`
-      : `Fuente: INE, alquileres vigentes con garantía por departamento, ${mes(p.ultimo_mes)} (serie desde set 2025); límites: IDE Uruguay, ` +
-        `escala 1:50.000. Porcentaje del salario mínimo y variación: elaboración propia.` + avisoSinBoletin;
+      ? "Fuente: INE, Censo 2023; límites: IDE Uruguay; elaboración propia."
+      : "Fuente: INE; límites: IDE Uruguay; elaboración propia.";
   };
   $("sel-mapa").addEventListener("change", fuenteMapa);
   fuenteMapa();
@@ -225,38 +225,20 @@ export async function capituloAlquiler() {
 
   // ---- límites, metodología y fuentes
   $("limite-alquiler").innerHTML =
-    `<strong>Alquiler: no es todo el mercado.</strong> El panel del INE sale de registros de garantías de alquiler, no de todos los ` +
-    `contratos: según el INE, ${p.cobertura.cerrada} en la serie cerrada y ${p.cobertura.abierta} en la nueva. Son contratos <em>vigentes</em>, ` +
-    `firmados en distintos años: el promedio no mide el precio de los contratos nuevos. Las dos series no se ` +
-    `unen. Los departamentos con menos de ${entero(p.umbral_pocos_contratos)} contratos tienen promedios menos estables y se marcan en el mapa. El índice de alquiler del IPC mide cuánto cambian ` +
-    `los precios, no su nivel; en ${mesLargo(meta.ipc_base_actual)} el INE cambió la canasta y la definición del rubro, y la serie se encadena ` +
-    `con el mismo método que usa el INE para el IPC general.` +
-    (sinBoletin ? ` Las cifras de ${mesLargo(p.ultimo_mes)} (titular y mapa) salen del archivo publicado por el INE; el boletín técnico de ese ` +
-      `mes no pudo consultarse, así que no se contrastaron con él (sí con los de meses anteriores).` : "");
+    `<strong>Alquiler: no es todo el mercado.</strong> El panel del INE reúne contratos <em>vigentes</em> con garantía (según el INE, ` +
+    `${p.cobertura.abierta} en la serie nueva), firmados en distintos años: no mide el precio de los contratos nuevos. El Censo es una ` +
+    `sola foto, del 31 de mayo de 2023, y una vivienda desocupada no siempre está disponible.` +
+    (sinBoletin ? ` Los alquileres de ${mesLargo(p.ultimo_mes)} todavía no se pudieron contrastar con el boletín técnico del INE, que aún no se publicó.` : "");
   const cz = total.censo, dz = cz.desocupadas;
   const desocPais = dz.uso_temporal + dz.alquiler_venta + dz.construccion + dz.ruinosa + dz.vacante + dz.ignorado;
-  $("limite-censo").innerHTML =
-    `<strong>Censo 2023: una sola foto.</strong> La tenencia y las viviendas desocupadas son del 31 de mayo de 2023 y no se actualizan: ` +
-    `no muestran cómo cambiaron, y no son del mismo momento que los alquileres de ${mesLargo(p.ultimo_mes)}. «Desocupada» no quiere decir ` +
-    `«disponible»: de las ${entero(desocPais)} viviendas desocupadas del país, ${entero(dz.uso_temporal)} son de uso temporal (veraneo, ` +
-    `fines de semana) y ${entero(dz.alquiler_venta)} estaban para alquilar o vender. Los hogares se estiman con los ponderadores del INE, que ` +
-    `corrigen la omisión del Censo; las viviendas desocupadas no tienen ese ajuste (el INE no puede estimar cuántas faltaron), así que se ` +
-    `cuentan tal como se censaron.`;
   $("metodo-alquiler").innerHTML =
-    `<strong>Alquiler:</strong> índice «alquiler de vivienda principal» del IPC base 2010 hasta ${mes(meta.ipc_base_actual)} y «alquileres» base 2022 ` +
-    `después, encadenados en ${mes(meta.ipc_base_actual)}. <strong>Alquiler real:</strong> ese índice ÷ IPC general. <strong>Poder de compra en ` +
-    `alquiler:</strong> salario real ÷ alquiler real. Comparaciones: ${ci.definicion_periodos}, con ${A1} como primer año completo del ` +
-    `índice. <strong>Alquiler en salarios mínimos:</strong> precio promedio del mes ÷ salario mínimo vigente ese mes. Los totales del ` +
-    `panel se contrastaron con los boletines técnicos del INE (${meta.boletines.map((b) => `<a href="${b.url}" rel="noopener">${mes(b.mes)}</a>`).join(", ")}). ` +
-    `<strong>Mapa:</strong> los límites de la IDE vienen como contornos; se cerraron como polígonos y se simplificaron para la web. ` +
-    `El área de cada uno difiere ${menosDe(meta.geo.dif_area_max_pct, 0)} de la superficie que publica el Censo 2023. ` +
-    `<strong>Censo 2023 por departamento:</strong> microdatos del INE (catálogo ANDA, con sus términos de uso). Tenencia: un registro por ` +
-    `hogar particular (la persona de referencia), según la pregunta «Con respecto a esta vivienda, ¿este hogar es…?», sumando el ponderador ` +
-    `del INE; «propietario» incluye a quienes todavía la están pagando. Viviendas: viviendas particulares por condición de ocupación, sin ` +
-    `ponderar; solo las particulares (la nota del INE <a href="${meta.nota_desocupadas.url}" rel="noopener">«${meta.nota_desocupadas.titulo}»</a> ` +
-    `cuenta todas las viviendas, también las colectivas, como hoteles y hospitales; por eso sus porcentajes son algo mayores). El total del país coincide con lo que publica el INE (${entero(cz.hogares)} hogares; ${entero(cz.viviendas)} viviendas ` +
-    `particulares, ${entero(desocPais)} desocupadas), recalculado por dos programas distintos. Los microdatos no se publican: solo estos ` +
-    `totales por departamento.`;
+    `<strong>Alquiler:</strong> el índice del IPC base 2010 y el de base 2022 se encadenan en ${mes(meta.ipc_base_actual)}, con el ` +
+    `método del INE. Los totales del panel se contrastaron con los boletines técnicos del INE ` +
+    `(${meta.boletines.map((b) => `<a href="${b.url}" rel="noopener">${mes(b.mes)}</a>`).join(", ")}). Los límites de la IDE se ` +
+    `simplificaron para la web: el área de cada departamento difiere ${menosDe(meta.geo.dif_area_max_pct, 0)} de la que publica el Censo. ` +
+    `<strong>Censo 2023:</strong> tenencia por hogar particular con el ponderador del INE («propietario» incluye a quien todavía paga) y ` +
+    `viviendas particulares desocupadas sin ponderar. El total del país coincide con el INE (${entero(cz.hogares)} hogares; ` +
+    `${entero(desocPais)} viviendas desocupadas), recalculado por dos programas distintos.`;
   const tbody = $("tabla-fuentes");
   const ya = new Set([...tbody.querySelectorAll("td.chico:nth-child(3)")].map((td) => td.textContent));
   tbody.insertAdjacentHTML("beforeend", meta.fuentes.filter((f) => !ya.has(f.archivo)).map((f) => `

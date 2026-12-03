@@ -1,14 +1,12 @@
 // 05 Conclusión — «¿Cuánto te alcanza hoy?». Todas las cifras, el titular y los signos salen de conclusion.json
 // (armado por exportar_web.py con claves de los cuatro capítulos y controlado en chequeos.py). Acá solo se da formato.
-import { indice, mes, mesLargo, pct, pctSigno, pesos } from "./formato";
-import type { CompConclusion, DatosConclusion, FilaConclusion } from "./tipos";
+import { indice, mes, pct, pctSigno, pesos } from "./formato";
+import type { DatosConclusion, FilaConclusion } from "./tipos";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const entero = (v: number) => new Intl.NumberFormat("es-UY", { maximumFractionDigits: 0 }).format(v);
 const unDec = (v: number) => new Intl.NumberFormat("es-UY", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(v);
-const mayor = (v: number) => (v >= 0 ? "mayor" : "menor");
 const masMenos = (v: number) => (v >= 0 ? "más" : "menos");
-const lista = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`);
 
 function valorHoy(h: NonNullable<FilaConclusion["hoy"]>) {
   switch (h.unidad) {
@@ -19,109 +17,88 @@ function valorHoy(h: NonNullable<FilaConclusion["hoy"]>) {
     case "fraccion_pct": return pct(h.valor);
   }
 }
-const valorAnio = (f: FilaConclusion, c: CompConclusion) =>
-  c.valor_anio === null ? "" : f.hoy?.unidad === "litros" ? `${entero(c.valor_anio)} L` : `${unDec(c.valor_anio)} h`;
 
 export async function capituloConclusion() {
   const d: DatosConclusion = await (await fetch(`${import.meta.env.BASE_URL}data/conclusion.json`)).json();
   const F = Object.fromEntries(d.filas.map((f) => [f.id, f])) as Record<string, FilaConclusion>;
   const x = d.extra;
   const ventana = `${mes(d.ventana_reciente.desde)} a ${mes(d.ventana_reciente.hasta)}`;
-  // Años de las dos columnas (el de la primera puede ser 2011 o 2016 según el capítulo: se aclara en la celda).
-  const [A1, A2] = [0, 1].map((i) => Math.min(...d.filas.flatMap((f) => (f.comp[i] ? [f.comp[i]!.anio] : []))));
-  const v = (id: string, i: number) => F[id].comp[i]!.var_pct;
-  const anio = (id: string, i: number) => F[id].comp[i]!.anio;
+  const comp = (id: string, i: number) => F[id].comp[i]!;
+  const v = (id: string, i: number) => comp(id, i).var_pct;
+  const anio = (id: string, i: number) => comp(id, i).anio;
 
   // ---- titular y bajada
   $("conclusion-titulo").textContent = d.titular;
   $("conclusion-bajada").textContent =
-    `Las cifras centrales de los cuatro capítulos: el promedio de ${ventana} frente al promedio de ${A1} y al de ${A2}. ` +
-    `Alquiler y comida se comparan desde ${anio("alquiler_poder", 0)}, el primer año completo de esos índices, y la ` +
-    `canasta en horas desde ${anio("canasta_horas", 0)}, el primer año de su serie.`;
+    `Hoy es el promedio de ${ventana}. Seis datos para resumir los cuatro capítulos y, abajo, todos los indicadores frente al año que elijas.`;
 
-  // ---- tabla (una fila por indicador; en el celular cada fila se apila con sus rótulos)
-  const cols = ["Indicador", `Hoy (${ventana})`, `Frente a ${A1}`, `Frente a ${A2}`, "Capítulo"];
-  const celdaComp = (f: FilaConclusion, c: CompConclusion | null, anioCol: number, et: string) => {
-    if (!c) return `<td data-et="${et}"><span class="sin-dato">—</span></td>`;
-    const desde = c.anio !== anioCol ? `<span class="chico">frente a ${c.anio}</span>` : "";
-    const va = c.valor_anio !== null ? `<span class="chico">${valorAnio(f, c)} en ${c.anio}</span>` : "";
-    return `<td data-et="${et}"><span class="conc-var ${c.mejora ? "sube" : "baja"}">` +
-      `<span class="flecha" aria-hidden="true">${c.var_pct >= 0 ? "↑" : "↓"}</span>${pctSigno(c.var_pct)}</span>` +
-      `<span class="visual-oculto">${c.mejora ? " (mejora)" : " (empeora)"}</span>${desde}${va}</td>`;
-  };
-  const filas = d.filas.map((f) => {
-    const hoy = f.hoy
-      ? `${valorHoy(f.hoy)}${f.hoy.periodo.mes ? `<span class="chico">${mes(f.hoy.periodo.mes)}, un solo mes</span>` : ""}`
-      : `<span class="sin-dato">solo variación</span>`;
-    return `<tr>
-      <th scope="row"><a href="#${f.ancla}">${f.indicador}</a><span class="chico">${f.detalle}</span></th>
-      <td data-et="${cols[1]}">${hoy}</td>
-      ${celdaComp(f, f.comp[0], A1, cols[2])}
-      ${celdaComp(f, f.comp[1], A2, cols[3])}
-      <td data-et="${cols[4]}"><a href="#${f.ancla}">${f.cap}</a></td></tr>`;
-  }).join("");
-  $("tabla-conclusion").innerHTML =
-    `<thead><tr>${cols.map((c) => `<th scope="col">${c}</th>`).join("")}</tr></thead><tbody>${filas}</tbody>`;
-  $("conclusion-leyenda").innerHTML =
-    `<span class="flecha-ley sube">↑↓</span> verde: mejora del poder de compra · ` +
-    `<span class="flecha-ley baja">↑↓</span> rojo: pérdida. La flecha indica si la cifra sube o baja; ` +
-    `en horas de trabajo y en % del salario, bajar es mejora. «—»: no hay dato comparable.`;
-  $("conclusion-fuente").textContent =
-    `Fuente: INE (salarios, IPC, alquileres, canasta básica de alimentos), ANCAP y decretos del salario mínimo (IMPO); ` +
-    `elaboración propia. Cada cifra es la del capítulo indicado; variaciones = cociente de promedios.`;
-
-  // ---- frases: una por capítulo + síntesis (signos y palabras salen de los datos)
-  const sr = [v("salario_real", 0), v("salario_real", 1)], sm = [v("smn_real", 0), v("smn_real", 1)];
-  const smMas = sm[0] > sr[0] && sm[1] > sr[1];
-  const L = F.litros_smn, Lc = L.comp as CompConclusion[];
-  const ch = F.canasta_horas;
-  const rub = d.filas.filter((f) => f.rubro);
-  const menores = rub.every((f) => Math.abs(f.comp[1]!.var_pct) < Math.abs(f.comp[0]!.var_pct));
-  const frase = (cap: string, ancla: string, txt: string) =>
-    `<p><strong><a href="#${ancla}">${cap}</a>.</strong> ${txt}</p>`;
-  $("conclusion-frases").innerHTML = [
-    frase("Salario (01)", "salario",
-      `El salario real promedio de ${ventana} es ${pct(sr[0])} ${mayor(sr[0])} que el promedio de ${anio("salario_real", 0)} ` +
-      `y ${pct(sr[1])} ${mayor(sr[1])} que el de ${anio("salario_real", 1)}. ` +
-      (smMas ? "El salario mínimo real subió más: " : "El salario mínimo real: ") +
-      `${pctSigno(sm[0])} frente a ${anio("smn_real", 0)} y ${pctSigno(sm[1])} frente a ${anio("smn_real", 1)}.`),
-    frase("Nafta (02)", "nafta",
-      `De ${ventana}, un salario mínimo compró en promedio ${entero(L.hoy!.valor)} litros de nafta súper por mes: ` +
-      `${pct(Lc[0].var_pct)} ${masMenos(Lc[0].var_pct)} que en ${Lc[0].anio} (${entero(Lc[0].valor_anio!)} litros) y ` +
-      `${pct(Lc[1].var_pct)} ${masMenos(Lc[1].var_pct)} que en ${Lc[1].anio} (${entero(Lc[1].valor_anio!)} litros). ` +
-      `Con el salario promedio, el poder de compra en nafta es ${pct(v("nafta_poder", 0))} ${mayor(v("nafta_poder", 0))} ` +
-      `que en ${anio("nafta_poder", 0)} y ${pct(v("nafta_poder", 1))} ${mayor(v("nafta_poder", 1))} que en ${anio("nafta_poder", 1)}.`),
-    frase("Alquiler (03)", "alquiler",
-      `Comparado con el índice de alquiler del IPC, el salario promedio de ${ventana} rinde ` +
-      `${pct(v("alquiler_poder", 0))} ${masMenos(v("alquiler_poder", 0))} que en ${anio("alquiler_poder", 0)} y ` +
-      `${pct(v("alquiler_poder", 1))} ${masMenos(v("alquiler_poder", 1))} que en ${anio("alquiler_poder", 1)}. ` +
-      `En ${mesLargo(x.panel_ultimo_mes)}, un alquiler con garantía registrada promedió ${pesos(x.panel_precio_total)}: ` +
-      `el ${pct(F.alquiler_garantia.hoy!.valor)} de un salario mínimo.`),
-    frase("Comida (04)", "canasta",
-      `De ${ventana}, la canasta básica de alimentos (INE) de una persona en Montevideo costó en promedio el ` +
-      `${pct(x.cba_pct_smn_reciente)} de un salario mínimo (${unDec(ch.hoy!.valor)} horas de trabajo, con el supuesto de ` +
-      `${x.horas_mes_supuesto} horas por mes), frente a ${pct(x.cba_pct_smn_base)} en ${ch.comp[0]!.anio} y ` +
-      `${pct(x.cba_pct_smn_2020)} en ${ch.comp[1]!.anio}. Medido con el IPC de alimentos, el salario promedio rinde ` +
-      `${pct(v("alimentos_poder", 0))} ${masMenos(v("alimentos_poder", 0))} que en ${anio("alimentos_poder", 0)} y ` +
-      `${pct(v("alimentos_poder", 1))} ${masMenos(v("alimentos_poder", 1))} que en ${anio("alimentos_poder", 1)}.`),
-    frase("Síntesis", "conclusion",
-      `Poder de compra del salario promedio frente a comienzos de la década de 2010: ` +
-      lista(rub.map((f) => `${pctSigno(f.comp[0]!.var_pct)} en ${f.rubro}` +
-        (f.comp[0]!.anio !== A1 ? ` (frente a ${f.comp[0]!.anio})` : ""))) + `. ` +
-      `Frente a ${A2}${menores ? ", las diferencias son más chicas" : ""}: ` +
-      lista([...rub].sort((a, b) => b.comp[1]!.var_pct - a.comp[1]!.var_pct)
-        .map((f) => `${pctSigno(f.comp[1]!.var_pct)} en ${f.rubro}`)) + `.`),
+  // ---- 6 tarjetas «Lo que muestran los datos» (cifras de conclusion.json; color = mejora o pérdida)
+  const L = F.litros_smn, ch = F.canasta_horas;
+  const smMas = v("smn_real", 0) > v("salario_real", 0);
+  const tarjeta = (cifra: string, mejora: boolean, texto: string, ancla: string, cap: string) =>
+    `<li class="tarjeta"><p class="tarjeta__cifra ${mejora ? "sube" : "baja"}">${cifra}</p>` +
+    `<p class="tarjeta__texto">${texto}</p><a class="tarjeta__enlace" href="#${ancla}">Capítulo ${cap}</a></li>`;
+  const frente2 = (id: string) => `Frente a ${anio(id, 1)}: ${pctSigno(v(id, 1))}.`;
+  $("conclusion-tarjetas").innerHTML = [
+    tarjeta(pctSigno(v("salario_real", 0)), comp("salario_real", 0).mejora,
+      `Salario real promedio frente a ${anio("salario_real", 0)}: lo que se puede comprar con el sueldo promedio. ${frente2("salario_real")}`,
+      "salario", "01"),
+    tarjeta(pctSigno(v("smn_real", 0)), comp("smn_real", 0).mejora,
+      `Salario mínimo real frente a ${anio("smn_real", 0)}${smMas ? ": subió más que el salario promedio" : ""}. ${frente2("smn_real")}`,
+      "salario", "01"),
+    tarjeta(`${entero(L.hoy!.valor)} L`, comp("litros_smn", 0).mejora,
+      `De nafta súper por mes con un salario mínimo: ${pct(v("litros_smn", 0))} ${masMenos(v("litros_smn", 0))} que en ` +
+      `${anio("litros_smn", 0)} (${entero(comp("litros_smn", 0).valor_anio!)} L). Frente a ${anio("litros_smn", 1)}: ${pctSigno(v("litros_smn", 1))}.`,
+      "nafta", "02"),
+    tarjeta(pctSigno(v("alquiler_poder", 0)), comp("alquiler_poder", 0).mejora,
+      `Alquiler que paga el salario promedio frente a ${anio("alquiler_poder", 0)} (índice del IPC). ${frente2("alquiler_poder")} ` +
+      `Un alquiler con garantía registrada es el ${pct(F.alquiler_garantia.hoy!.valor, 0)} de un salario mínimo (${mes(x.panel_ultimo_mes)}).`,
+      "alquiler", "03"),
+    tarjeta(`${unDec(ch.hoy!.valor)} h`, comp("canasta_horas", 0).mejora,
+      `De trabajo con salario mínimo para la canasta básica de alimentos de una persona en Montevideo. En ` +
+      `${anio("canasta_horas", 0)} eran ${unDec(comp("canasta_horas", 0).valor_anio!)} h y en ${anio("canasta_horas", 1)}, ` +
+      `${unDec(comp("canasta_horas", 1).valor_anio!)} h.`, "canasta", "04"),
+    tarjeta(pctSigno(v("alimentos_poder", 0)), comp("alimentos_poder", 0).mejora,
+      `Comida que paga el salario promedio frente a ${anio("alimentos_poder", 0)} (IPC de alimentos). ${frente2("alimentos_poder")}`,
+      "canasta", "04"),
   ].join("");
 
-  // ---- qué no dice este análisis (alineado con «Límites»)
-  $("conclusion-limites").textContent =
-    `Estas cifras son promedios, y los promedios no son personas: a algunos sectores y hogares les fue mejor y a otros peor. ` +
-    `El salario promedio sale del índice del INE, que cubre solo el trabajo formal en relación de dependencia (sin ` +
-    `informales ni zafrales) y mide el salario líquido. Los precios son los de la canasta de un hogar promedio del IPC, ` +
-    `no los de cada hogar. El alquiler en pesos sale de un panel de garantías registradas: no es todo el mercado, ` +
-    `promedia contratos vigentes firmados en distintos años y no mide el precio de los contratos nuevos. La canasta ` +
-    `básica de alimentos (INE) es un piso (la línea de indigencia), no lo que gasta un hogar. Las horas de trabajo ` +
-    `suponen ${x.horas_mes_supuesto} horas por mes. Alquiler y comida se comparan con ${anio("alquiler_poder", 0)}, ` +
-    `no con ${A1}, y la canasta en pesos existe desde ${x.cba_desde.slice(0, 4)}. Estos datos describen cuánto ` +
-    `cambiaron salarios y precios, no por qué cambiaron, y no dicen nada de lo que va a pasar.`;
+  // ---- vista única: todos los indicadores frente al año elegido
+  const sel = d.selector;
+  const selAnio = $<HTMLSelectElement>("sel-conclusion");
+  selAnio.replaceChildren(...[...sel.anios].reverse().map((a) => new Option(String(a), String(a), a === sel.inicial, a === sel.inicial)));
+  const atajos = $("conclusion-atajos");
+  atajos.innerHTML = sel.atajos.map((a) => `<button type="button" class="boton boton--sec" data-anio="${a}" aria-pressed="false">${a}</button>`).join("");
+  // Primer año completo de cada indicador (sale de los datos): explica el «—» en la propia fila.
+  const desde = (id: string) => Math.min(...Object.keys(sel.indicadores.find((i) => i.id === id)!.var_pct).map(Number));
+  const unidadHoy = (f: FilaConclusion) => (f.hoy ? valorHoy(f.hoy) : `<span class="sin-dato">solo variación</span>`);
+  function tabla() {
+    const a = selAnio.value;
+    const cols = ["Indicador", `Hoy (${ventana})`, `Frente a ${a}`];
+    const filas = sel.indicadores.map((ind) => {
+      const f = F[ind.id];
+      const vp = ind.var_pct[a];
+      const celda = vp === undefined
+        ? `<span class="sin-dato">—</span><span class="chico">Disponible desde ${desde(ind.id)}</span>`
+        : `<span class="conc-celda"><span class="conc-var conc-var--grande ${ind.mejora[a] ? "sube" : "baja"}">` +
+          `<span class="flecha" aria-hidden="true">${vp >= 0 ? "↑" : "↓"}</span>${pctSigno(vp)}</span>` +
+          `<span class="visual-oculto">${ind.mejora[a] ? " (mejora)" : " (empeora)"}</span></span>`;
+      return `<tr><th scope="row"><a href="#${f.ancla}">${f.indicador}</a><span class="chico">${f.detalle}</span></th>` +
+        `<td data-et="${cols[1]}">${unidadHoy(f)}</td><td data-et="${cols[2]}">${celda}</td></tr>`;
+    }).join("");
+    $("tabla-conclusion").innerHTML =
+      `<thead><tr>${cols.map((c) => `<th scope="col">${c}</th>`).join("")}</tr></thead><tbody>${filas}</tbody>`;
+    for (const b of atajos.querySelectorAll<HTMLButtonElement>("button")) b.setAttribute("aria-pressed", String(b.dataset.anio === a));
+  }
+  selAnio.addEventListener("change", tabla);
+  atajos.addEventListener("click", (ev) => {
+    const b = (ev.target as HTMLElement).closest<HTMLButtonElement>("button[data-anio]");
+    if (b) { selAnio.value = b.dataset.anio!; tabla(); }
+  });
+  tabla();
+  $("conclusion-leyenda").innerHTML =
+    `<span class="flecha-ley sube">↑↓</span> verde: mejora del poder de compra · ` +
+    `<span class="flecha-ley baja">↑↓</span> rojo: pérdida. En horas de trabajo, bajar es mejora. ` +
+    `«—»: ese indicador no tiene datos de los 12 meses del año elegido.`;
+  $("conclusion-fuente").textContent = "Fuente: INE, ANCAP e IMPO; elaboración propia.";
 }

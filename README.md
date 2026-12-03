@@ -9,7 +9,7 @@ Sitio: https://cuanto-te-alcanza-uy.vercel.app
 - **02 Nafta:** litros de Super 95 que compra un salario mínimo, con calculadora.
 - **03 Alquiler y vivienda:** alquiler frente al salario, alquileres con garantía registrada por departamento y mapa con datos del Censo 2023 (tenencia y viviendas desocupadas).
 - **04 Canasta básica de alimentos (INE):** horas de trabajo con salario mínimo para cubrirla, con calculadora.
-- **05 Conclusión:** hoy frente a 2010 y 2020.
+- **05 Conclusión:** seis datos clave y todos los indicadores frente al año que se elija.
 - **Metodología y límites:** de dónde sale cada número, cómo se calcula, cómo se verificó y qué no dice.
 
 Cada cifra de la página sale de los archivos JSON de `web/public/data/`, generados por script desde los archivos oficiales. Los controles automáticos (`scripts/chequeos.py`) comparan los resultados con valores publicados por los organismos y con un recálculo por un camino independiente. El detalle está en [METODOLOGIA.md](METODOLOGIA.md).

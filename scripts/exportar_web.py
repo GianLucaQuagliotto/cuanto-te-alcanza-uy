@@ -148,6 +148,13 @@ def main():
             "salario_real_prom_anio": prom("salario_real", a),
             "smn_real_prom_anio": prom("smn_real", a),
         }
+    # Selector «Comparar con el año…» de la Conclusión (7e): misma fórmula para cada año completo.
+    por_anio = {}
+    for a in anual.index:
+        if anual.loc[a, ("salario_real", "count")] == 12:
+            por_anio[str(a)] = {"salario_real_var_pct": var_pct(u12.salario_real.mean(), prom("salario_real", a))}
+            if anual.loc[a, ("smn_real", "count")] == 12:
+                por_anio[str(a)]["smn_real_var_pct"] = var_pct(u12.smn_real.mean(), prom("smn_real", a))
 
     # Contraste del salario real publicado por el INE con IMS ÷ IPC: meses que difieren más que el redondeo.
     sr_ine, sr_f = ims.sr_ine[meses], ims.sr_formula[meses]
@@ -168,6 +175,7 @@ def main():
         "salario_real_prom_reciente": u12.salario_real.mean(),
         "smn_real_prom_reciente": u12.smn_real.mean(),
         "comparaciones": comparaciones,
+        "por_anio": por_anio,
         "smn_vigente": {"importe": float(ult_ajuste.importe_pesos_uy),
                         "desde": ult_ajuste.fecha_vigencia.strftime("%Y-%m")},
         "smn_desde": SMN_DESDE,
@@ -317,6 +325,12 @@ def nafta():
     ref = pd.concat([n10, (n10.iloc[-1] * n22 / n22[n10.index[-1]]).loc[lambda s: s.index > n10.index[-1]]])
     dif_ipc = ((df.precio_nominal.reindex(ref.index) / ref - 1).abs() * 100)
     assert dif_ipc.notna().all() and len(ref) > 100
+    # Selector de la Conclusión (7e): poder de compra en nafta contra cada año completo, solo desde el año en
+    # que el precio de ANCAP se pudo contrastar con el del IPC (antes es una serie de una sola fuente).
+    por_anio = {str(a): {"poder_compra_var_pct": ((u12.salario_real.mean() / prom("salario_real", a))
+                                                  / (u12.precio_real.mean() / prom("precio_real", a)) - 1) * 100}
+                for a in anual.index if a >= ref.index[0].year
+                and anual.loc[a, ("precio_real", "count")] == 12 and anual.loc[a, ("salario_real", "count")] == 12}
     # Sensibilidad a la elección de nafta 1993-2003 (la página la menciona).
     sens = (df.precio_alt / df.precio_nominal - 1)[(df.index >= "1993-03-01") & (df.index < "2004-01-01")] * 100
 
@@ -344,6 +358,7 @@ def nafta():
         "litros_smn_prom_reciente": u12.smn_real.mean() / u12.precio_real.mean(),
         "definicion_periodos": "cociente de promedios",
         "comparaciones": comparaciones,
+        "por_anio": por_anio,
         "precio_vigente": {"precio": float(ult.precio_pesos_uy), "desde": ult.name.strftime("%Y-%m-%d"),
                            "producto": ult.producto_original},
         "smn_vigente": {"importe": float(smn_vig), "desde": smn.index[-1].strftime("%Y-%m")},
@@ -551,6 +566,11 @@ def alquiler():
         comparaciones[str(a)] = {"alquiler_real_var_pct": (r_alq - 1) * 100,
                                  "salario_real_var_pct": (r_sr - 1) * 100,
                                  "poder_compra_var_pct": (r_sr / r_alq - 1) * 100}
+    # Selector de la Conclusión (7e): misma fórmula contra cada año completo del índice.
+    por_anio = {str(a): {"poder_compra_var_pct": ((u12.salario_real.mean() / prom("salario_real", a))
+                                                  / (u12.alquiler_real.mean() / prom("alquiler_real", a)) - 1) * 100}
+                for a in anual.index if anual.loc[a, ("alquiler_real", "count")] == 12
+                and anual.loc[a, ("salario_real", "count")] == 12}
     # Año de máximo del alquiler real (promedio anual, años completos): describe la trayectoria.
     completos = anual[anual[("alquiler_real", "count")] == 12][("alquiler_real", "mean")]
     pico = int(completos.idxmax())
@@ -595,15 +615,21 @@ def alquiler():
     censo = censo_por_depto()
     for d in deptos:
         d.update(censo[d["codigo_depto"]])
+    # Montevideo e Interior (7e): rango de los otros 18 departamentos en el último mes (valores del mapa, sin cálculo nuevo).
+    resto = [d for d in deptos if d["codigo_depto"] not in ("00", "01")]
+    assert len(resto) == 18
+    lo, hi = min(resto, key=lambda d: d["precio"]), max(resto, key=lambda d: d["precio"])
+    interior = {"n_deptos": len(resto), "min": {"departamento": lo["departamento"], "precio": lo["precio"]},
+                "max": {"departamento": hi["departamento"], "precio": hi["precio"]}}
 
     cifras = {
         "ipc": {"ultimo_mes": ultimo.strftime("%Y-%m"),
                 "ventana_reciente": {"desde": u12.index[0].strftime("%Y-%m"), "hasta": ultimo.strftime("%Y-%m")},
-                "comparaciones": comparaciones, "anio_pico_alquiler_real": pico, "ajustes": ajustes,
+                "comparaciones": comparaciones, "por_anio": por_anio, "anio_pico_alquiler_real": pico, "ajustes": ajustes,
                 "anios_base": [int(a) for a in completos.index],
                 "definicion_periodos": "cociente de promedios"},
         "panel": {"ultimo_mes": f_ult.strftime("%Y-%m"), "mes_12_antes": f_ant.strftime("%Y-%m"),
-                  "smn_en_ultimo_mes": sm_ult, "umbral_pocos_contratos": POCOS_CONTRATOS, "precio_total": float(u.loc["00", "precio_promedio"]),
+                  "smn_en_ultimo_mes": sm_ult, "interior": interior, "umbral_pocos_contratos": POCOS_CONTRATOS, "precio_total": float(u.loc["00", "precio_promedio"]),
                   "contratos_total": int(total_contratos), "en_smn_total": float(u.loc["00", "precio_promedio"] / sm_ult),
                   "precio_var12_pct_total": float((u.loc["00", "precio_promedio"] / a12.loc["00", "precio_promedio"] - 1) * 100),
                   "cerrada": {"desde": cerr[0]["mes"], "hasta": cerr[-1]["mes"], "en_smn_ini": cerr[0]["en_smn"],
@@ -739,6 +765,10 @@ def canasta():
         r_sr = u12.salario_real.mean() / prom("salario_real", a)
         comparaciones[str(a)] = {"alimentos_real_var_pct": (r_al - 1) * 100, "salario_real_var_pct": (r_sr - 1) * 100,
                                  "poder_compra_var_pct": (r_sr / r_al - 1) * 100}
+    por_anio = {str(a): {"poder_compra_var_pct": ((u12.salario_real.mean() / prom("salario_real", a))
+                                                  / (u12.alimentos_real.mean() / prom("alimentos_real", a)) - 1) * 100}
+                for a in anual.index if anual.loc[a, ("alimentos_real", "count")] == 12
+                and anual.loc[a, ("salario_real", "count")] == 12}
     completos = anual[anual[("alimentos_real", "count")] == 12][("alimentos_real", "mean")]
     va = df.ipc_alimentos.pct_change().dropna() * 100
     ajustes = {**ajustes_salariales(df.ims_nominal), "alimentos_var_media": float(va.mean())}
@@ -772,17 +802,28 @@ def canasta():
             "cba_real_var_pct": float(((c12[k] / c12.ipc).mean() / (c0[k] / c0.ipc).mean() - 1) * 100),
         }
     ipc_var12 = float((ult.ipc / a12.ipc - 1) * 100)
+    # Selector de la Conclusión (7e): horas de salario mínimo para la canasta de Montevideo en cada año completo
+    # (cociente de promedios, igual que horas_smn_base y horas_smn_2020) y su variación contra los últimos 12 meses.
+    horas_por_anio = {}
+    for a, g in cba.groupby(cba.index.year):
+        if len(g) == 12:
+            h = float(g.mvd.mean() / g.smn.mean() * HORAS_MES)
+            horas_por_anio[str(a)] = {"horas_smn": h, "var_pct": (reg["mvd"]["horas_smn_reciente"] / h - 1) * 100}
+    # Montevideo e Interior (7e): diferencia del valor de la canasta por persona en el último mes.
+    int_vs_mvd_pct = float((ult["int"] / ult["mvd"] - 1) * 100)
 
     cifras = {
         "ipc": {"ultimo_mes": ultimo.strftime("%Y-%m"),
                 "ventana_reciente": {"desde": u12.index[0].strftime("%Y-%m"), "hasta": ultimo.strftime("%Y-%m")},
-                "comparaciones": comparaciones, "anio_pico_alimentos_real": int(completos.idxmax()),
+                "comparaciones": comparaciones, "por_anio": por_anio, "anio_pico_alimentos_real": int(completos.idxmax()),
                 "anio_min_alimentos_real": int(completos.idxmin()), "ajustes": ajustes,
                 "definicion_periodos": "cociente de promedios"},
         "cba": {"ultimo_mes": f_cba.strftime("%Y-%m"), "mes_12_antes": (f_cba - pd.DateOffset(months=12)).strftime("%Y-%m"),
                 "anio_base": ANIO_CBA, "anio_2": ANIO_CBA_2, "desde": cba.index[0].strftime("%Y-%m"),
                 "ventana_reciente": {"desde": c12.index[0].strftime("%Y-%m"), "hasta": f_cba.strftime("%Y-%m")},
-                "smn": float(ult.smn), "horas_mes_supuesto": HORAS_MES, "ipc_var12_pct": ipc_var12, **reg},
+                "smn": float(ult.smn), "smn_desde": smn[smn.index <= f_cba].index[-1].strftime("%Y-%m"),
+                "horas_mes_supuesto": HORAS_MES, "ipc_var12_pct": ipc_var12,
+                "horas_por_anio": horas_por_anio, "int_vs_mvd_pct": int_vs_mvd_pct, **reg},
         "doc": CBA_PESOS_DOC,
     }
 
@@ -879,6 +920,17 @@ FILAS_CONCLUSION = [
      "comp": [{"anio": 2011, "fuente": "canasta.json", "clave": "cifras.ipc.comparaciones.2011.poder_compra_var_pct"},
               {"anio": 2020, "fuente": "canasta.json", "clave": "cifras.ipc.comparaciones.2020.poder_compra_var_pct"}]},
 ]
+# Selector «Comparar con el año…» (7e): seis indicadores, cada uno con su variación contra cada año completo
+# (la misma fórmula que la tabla de 2010 y 2020; chequeos.py controla que en esos años den lo mismo).
+SELECTOR_CONCLUSION = [
+    ("salario_real", "salario_real.json", "cifras.por_anio", "salario_real_var_pct"),
+    ("smn_real", "salario_real.json", "cifras.por_anio", "smn_real_var_pct"),
+    ("nafta_poder", "nafta.json", "cifras.por_anio", "poder_compra_var_pct"),
+    ("alquiler_poder", "alquiler.json", "cifras.ipc.por_anio", "poder_compra_var_pct"),
+    ("canasta_horas", "canasta.json", "cifras.cba.horas_por_anio", "var_pct"),
+    ("alimentos_poder", "canasta.json", "cifras.ipc.por_anio", "poder_compra_var_pct"),
+]
+ATAJOS_SELECTOR = (2010, 2020)
 MESES_LARGOS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
                 "setiembre", "octubre", "noviembre", "diciembre"]
 UMBRAL_ALGO_PCT = 5   # «algo más/menos» en el titular solo si todas las variaciones de ese grupo son menores a 5 %
@@ -946,6 +998,20 @@ def conclusion():
             fila["comp"].append({**c, "var_pct": v, "mejora": mejora, "color": "verde" if mejora else "rojo",
                                  "valor_anio": float(clave_json(d, c["valor_anio"])) if "valor_anio" in c else None})
         filas.append(fila)
+    por_id = {f["id"]: f for f in filas}
+    indicadores = []
+    for id_, fuente_, clave, campo in SELECTOR_CONCLUSION:
+        tabla = clave_json(datos[fuente_], clave)
+        f = por_id[id_]
+        indicadores.append({
+            "id": id_, "fuente": fuente_, "clave": f"{clave}.<año>.{campo}",
+            "var_pct": {a: float(v[campo]) for a, v in tabla.items() if campo in v},
+            "valor_anio": ({a: float(v["horas_smn"]) for a, v in tabla.items()} if id_ == "canasta_horas" else None),
+            "mejora": {a: bool(float(v[campo]) * f["sentido"] > 0) for a, v in tabla.items() if campo in v},
+        })
+    anios_sel = sorted({int(a) for i in indicadores for a in i["var_pct"]})
+    assert all(a in anios_sel for a in ATAJOS_SELECTOR)
+    selector = {"anios": anios_sel, "atajos": list(ATAJOS_SELECTOR), "inicial": ATAJOS_SELECTOR[0], "indicadores": indicadores}
     salida = {
         "meta": {"generado": dt.date.today().isoformat(), "pesos_de": datos["salario_real.json"]["meta"]["pesos_de"],
                  "regla_color": "verde = mejora del poder de compra; rojo = pérdida",
@@ -953,6 +1019,7 @@ def conclusion():
         "ventana_reciente": S["ventana_reciente"],
         "titular": titular_conclusion(filas),
         "filas": filas,
+        "selector": selector,
         # Cifras sueltas que usan las frases (copiadas de los capítulos, con su clave de origen)
         "extra": {
             "panel_precio_total": A["panel"]["precio_total"], "panel_ultimo_mes": A["panel"]["ultimo_mes"],

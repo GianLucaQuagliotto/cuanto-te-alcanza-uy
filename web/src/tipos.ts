@@ -146,6 +146,7 @@ export interface DatosAlquiler {
     };
     panel: {
       ultimo_mes: string; mes_12_antes: string; smn_en_ultimo_mes: number; umbral_pocos_contratos: number; precio_total: number;
+      interior: { n_deptos: number; min: { departamento: string; precio: number }; max: { departamento: string; precio: number } };
       contratos_total: number; en_smn_total: number; precio_var12_pct_total: number;
       cerrada: { desde: string; hasta: string; en_smn_ini: number; en_smn_fin: number; contratos_fin: number };
       abierta: { desde: string; hasta: string; contratos_ini: number };
@@ -174,7 +175,7 @@ export interface FilaCba {
 }
 export interface RegionCba {
   cba: number; pct_smn: number; horas_smn: number; var12_pct: number;
-  pct_smn_reciente: number; pct_smn_base: number; cba_real_var_pct: number;
+  pct_smn_reciente: number; pct_smn_base: number; cba_real_var_pct: number; horas_smn_reciente: number;
 }
 export interface DatosCanasta {
   meta: { generado: string; fuentes: Fuente[]; metodologia_url: string; ipc_base_actual: string };
@@ -191,7 +192,7 @@ export interface DatosCanasta {
     cba: {
       ultimo_mes: string; mes_12_antes: string; anio_base: number; desde: string;
       ventana_reciente: { desde: string; hasta: string };
-      smn: number; horas_mes_supuesto: number; ipc_var12_pct: number;
+      smn: number; smn_desde: string; horas_mes_supuesto: number; ipc_var12_pct: number; int_vs_mvd_pct: number;
       mvd: RegionCba; int: RegionCba;
     };
     doc: {
@@ -220,6 +221,10 @@ export interface DatosConclusion {
   ventana_reciente: { desde: string; hasta: string };
   titular: string;
   filas: FilaConclusion[];
+  selector: {
+    anios: number[]; atajos: number[]; inicial: number;
+    indicadores: { id: string; var_pct: Record<string, number>; valor_anio: Record<string, number> | null; mejora: Record<string, boolean> }[];
+  };
   extra: { panel_precio_total: number; panel_ultimo_mes: string; cba_pct_smn_reciente: number; cba_pct_smn_base: number;
            cba_pct_smn_2020: number; cba_anio_base: number; horas_mes_supuesto: number; cba_desde: string };
 }
