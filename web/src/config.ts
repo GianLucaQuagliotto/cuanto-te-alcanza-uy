@@ -1,7 +1,12 @@
 // Textos que decide el autor. Cambiarlos acá: se usan en toda la página.
 export const NOMBRE_PAGINA = "¿Cuánto te alcanza?";
+// Título de la pestaña y de la vista previa al compartir en redes.
+export const TITULO = `${NOMBRE_PAGINA} Salarios y precios en Uruguay`;
 export const DESCRIPCION =
-  "Salarios y precios en Uruguay con datos oficiales: cuánto rinde la plata hoy frente a otros años.";
+  "¿Rendía más la plata antes? Salario, nafta, alquiler y canasta básica comparados en el tiempo, " +
+  "solo con datos oficiales de Uruguay.";
+// Dirección pública del sitio (las redes necesitan la URL completa de la imagen de vista previa).
+export const SITIO_URL = "https://cuanto-te-alcanza-uy.vercel.app";
 
 // Datos públicos del autor (sección «Sobre mí» y pie de página).
 export const AUTOR = {
