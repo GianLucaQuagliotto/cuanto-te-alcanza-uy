@@ -4,6 +4,10 @@
 
 Sitio: https://cuanto-te-alcanza-uy.vercel.app
 
+[![Vista de la página «¿Cuánto te alcanza?»](web/public/vista-previa.png)](https://cuanto-te-alcanza-uy.vercel.app)
+
+Un proyecto de datos de punta a punta: descarga reproducible desde fuentes oficiales, limpieza documentada, cada cifra verificada por dos caminos y una página interactiva que muestra de dónde sale cada número.
+
 ## Qué tiene
 - **01 Salario real:** índice de salario real del INE y salario mínimo nacional en pesos de hoy.
 - **02 Nafta:** litros de Super 95 que compra un salario mínimo, con calculadora.
